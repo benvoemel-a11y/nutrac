@@ -558,7 +558,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["weight","Gewicht"],["plan","Routinen"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="56";
+const APP_VERSION="57";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -719,7 +719,7 @@ function renderToday(){
     $("#kcalBar").firstElementChild.style.width=Math.min(100,pct)+"%";
     $("#kcalBar").classList.toggle("over",open<0);
     $("#kcalPct").textContent=fmt(pct)+" %";
-    $("#subline").hidden=true;S.goalInfo={target:pl.target,burned,SP,goal:p.goal,total:goal,eaten};
+    $("#subline").hidden=true;S.goalInfo={target:pl.target,burned,SP,goal:p.goal,total:goal,eaten};nativeSoon();
     $("#subline").innerHTML=`<span>Ziel ${fmt(pl.target)}</span>${burned?`<span>· Sport + ${fmt(burned)}</span>`:""}${SP.on?`<button class="lnk" id="stepsLink" style="font:inherit;color:inherit">· ${SP.def?"Ø ":""}${fmt(SP.steps)} Schritte + ${fmt(SP.k)}</button>`:""}<span>· ${p.goal==="lose"?"Abnehmen":p.goal==="gain"?"Zunehmen":"Halten"}</span>`;
     const carbs=pl.carbs+Math.round((burned+SP.k)/4);
     const C0=263.9;
@@ -1174,7 +1174,7 @@ function openSettings(){
     b.querySelectorAll("input").forEach(i=>i.addEventListener("input",()=>{readDraft();renderProfileBits()}));
     b.querySelector("#bkStatus").textContent=backupText();
     b.querySelector("#acMail").textContent=S.email||"";
-    b.querySelector("#acOut").onclick=async()=>{try{localStorage.removeItem(CACHE_KEY(S.me))}catch(e){}try{await SB.auth.signOut()}catch(e){}location.reload()};
+    b.querySelector("#acOut").onclick=async()=>{if(NATIVE)nativeSend({type:"logout"});try{localStorage.removeItem(CACHE_KEY(S.me))}catch(e){}try{await SB.auth.signOut()}catch(e){}location.reload()};
     b.querySelector("#bkSave").onclick=e=>saveBackup(e.currentTarget);
     let rpw=0;b.querySelector("#rpWeek").onclick=e=>{const x=e.target.closest("button");if(!x)return;rpw=+x.dataset.v;b.querySelectorAll("#rpWeek button").forEach(y=>y.setAttribute("aria-pressed",String(y===x)))};
     b.querySelector("#rpGo").onclick=e=>weekReport(rpw,e.currentTarget);
@@ -2307,6 +2307,28 @@ function showLogin(msg){hideSplash();
 }
 /* Angemeldet bleiben: Sitzung in localStorage UND in Cookies (1 Jahr).
    iOS übernimmt Safari-Cookies beim "Zum Home-Bildschirm", so bleibt man auch in der App angemeldet. */
+/* ---------- iPhone-App (TestFlight): Brücke zum Widget ---------- */
+const NATIVE=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.nutrac);
+let nativeTok=null,nativeLast="",nativeT=null;
+function nativeSend(o){try{window.webkit.messageHandlers.nutrac.postMessage(o)}catch(e){}}
+function nativeSoon(){if(!NATIVE)return;clearTimeout(nativeT);nativeT=setTimeout(nativeSync,400)}
+async function nativeSync(){
+  if(!NATIVE||!S.me||!SB)return;
+  try{
+    if(!nativeTok){const {data,error}=await SB.rpc("create_widget_token");if(error)throw error;nativeTok=data}
+    const C=window.NUTRAC_CONFIG,g=S.goalInfo,t=keyOf(new Date());
+    let wm="";try{wm=localStorage.getItem("nutrac-wm")||""}catch(e){}
+    const msg={type:"sync",token:nativeTok,url:C.SUPABASE_URL,key:C.SUPABASE_ANON_KEY,wm,
+      dark:document.documentElement.dataset.theme==="dunkel",
+      goal:(S.view===S.me&&S.day===t&&g)?g.total:null,eaten:(S.view===S.me&&S.day===t&&g)?g.eaten:null,day:t};
+    const k=JSON.stringify(msg);if(k===nativeLast)return;nativeLast=k;nativeSend(msg);
+  }catch(e){console.warn(e)}
+}
+window.nutracOpen=function(a){
+  if(!S.me||!SB){window.__nutracPending=a;return}
+  const t=keyOf(new Date());if(S.day!==t){S.day=t;resubscribe()}
+  if(a==="manual"){foodForm({})}else if(a==="saved"){savedSheet()}else if(a==="add"){openAdd()}
+};
 const keepStore=(function(){
   const CH=2800,AGE=60*60*24*365,base=`; path=${location.pathname.replace(/[^/]*$/,"")}; max-age=`;
   const rd=()=>{const o={};document.cookie.split("; ").forEach(c=>{const i=c.indexOf("=");if(i>0)o[c.slice(0,i)]=c.slice(i+1)});return o};
@@ -2645,7 +2667,9 @@ function homeHint(){
   store.requests(list=>{S.requests=list;renderFriends()});
   resubscribe();
   syncPush();
-  if(location.hash){const h=location.hash;history.replaceState(null,"",location.pathname);setTimeout(()=>{if(h==="#friends")openFriends();else if(h==="#backup")openSettings()},300)}
+  if(location.hash){const h=location.hash;history.replaceState(null,"",location.pathname);setTimeout(()=>{if(h==="#friends")openFriends();else if(h==="#backup")openSettings();else if(h==="#manual")nutracOpen("manual");else if(h==="#saved")nutracOpen("saved")},300)}
+  if(window.__nutracPending){const a=window.__nutracPending;window.__nutracPending=null;setTimeout(()=>nutracOpen(a),350)}
+  nativeSoon();if(NATIVE)document.addEventListener("visibilitychange",()=>{if(!document.hidden){nativeLast="";nativeSoon()}});
   if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{const u=e.data&&e.data.nav;if(!u)return;if(/#friends/.test(u))openFriends();else if(/#backup/.test(u))openSettings()});
   if("serviceWorker" in navigator&&location.protocol==="https:"){
     navigator.serviceWorker.register("sw.js").then(reg=>{

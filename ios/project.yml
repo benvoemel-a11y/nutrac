@@ -1,0 +1,52 @@
+name: Nutrac
+options:
+  bundleIdPrefix: de.benvoemel
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Nutrac:
+    type: application
+    platform: iOS
+    sources:
+      - Nutrac
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.benvoemel.nutrac
+        PRODUCT_NAME: Nutrac
+        INFOPLIST_FILE: Nutrac/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Nutrac/Nutrac.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: NutracWidget
+  NutracWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - NutracWidget
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.benvoemel.nutrac.widget
+        PRODUCT_NAME: NutracWidget
+        INFOPLIST_FILE: NutracWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: NutracWidget/NutracWidget.entitlements
+        SKIP_INSTALL: YES
+schemes:
+  Nutrac:
+    build:
+      targets:
+        Nutrac: all
+        NutracWidget: all
+    archive:
+      config: Release
