@@ -558,7 +558,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["weight","Gewicht"],["plan","Routinen"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="57";
+const APP_VERSION="58";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -1063,6 +1063,7 @@ const PROFILE_HTML=`
   <div class="card form">
     <div class="card-title"><h2>Konto</h2><span id="acMail"></span></div>
     <p class="hint" style="margin:0">App-Version ${APP_VERSION}</p>
+    <button class="btn ghost" id="acPw">Passwort ändern</button>
     <button class="btn ghost" id="acOut">Abmelden</button>
   </div>
   <div class="card form">
@@ -1174,6 +1175,7 @@ function openSettings(){
     b.querySelectorAll("input").forEach(i=>i.addEventListener("input",()=>{readDraft();renderProfileBits()}));
     b.querySelector("#bkStatus").textContent=backupText();
     b.querySelector("#acMail").textContent=S.email||"";
+    b.querySelector("#acPw").onclick=pwSheet;
     b.querySelector("#acOut").onclick=async()=>{if(NATIVE)nativeSend({type:"logout"});try{localStorage.removeItem(CACHE_KEY(S.me))}catch(e){}try{await SB.auth.signOut()}catch(e){}location.reload()};
     b.querySelector("#bkSave").onclick=e=>saveBackup(e.currentTarget);
     let rpw=0;b.querySelector("#rpWeek").onclick=e=>{const x=e.target.closest("button");if(!x)return;rpw=+x.dataset.v;b.querySelectorAll("#rpWeek button").forEach(y=>y.setAttribute("aria-pressed",String(y===x)))};
@@ -1592,6 +1594,23 @@ function openAdd(){
     on("#optManual",()=>foodForm({}));on("#optBarcode",()=>barcodeSheet());on("#optSport",sportForm);on("#optWeight",weightQuick);
     on("#optSaved",savedSheet);on("#addArrange",arrangeSheet);
   },{reopen:openAdd});
+}
+function pwSheet(){
+  openSheet("Passwort ändern",`
+    <p class="hint" style="margin:0">Angemeldet als <b>${esc(S.email||"")}</b>. Mit dem neuen Passwort meldest du dich auch in der iPhone-App an.</p>
+    <label class="fld"><span>Neues Passwort</span><input class="in" type="password" id="pw1" autocomplete="new-password"></label>
+    <label class="fld"><span>Nochmal</span><input class="in" type="password" id="pw2" autocomplete="new-password"></label>
+    <button class="btn" id="pwGo">Speichern</button>`,
+  b=>{
+    b.querySelector("#pwGo").onclick=async()=>{
+      const a=b.querySelector("#pw1").value,c=b.querySelector("#pw2").value;
+      if(a.length<6){toast("Mindestens 6 Zeichen");return}
+      if(a!==c){toast("Die beiden Passwörter sind nicht gleich");return}
+      const {error}=await SB.auth.updateUser({password:a});
+      if(error){toast("Ging nicht: "+error.message);return}
+      closeSheet();toast("Neues Passwort gespeichert");
+    };
+  });
 }
 function savedSheet(){
   const ms=[...S.meals].sort((a,b)=>String(a.name).localeCompare(String(b.name),"de"));
