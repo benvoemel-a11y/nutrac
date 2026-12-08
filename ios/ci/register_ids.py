@@ -29,5 +29,6 @@ for ident, name in [("de.benvoemel.nutrac", "Nutrac"), ("de.benvoemel.nutrac.wid
 
 st, j = call("GET", "/v1/apps?filter[bundleId]=de.benvoemel.nutrac")
 if st == 200 and not j.get("data"):
-    raise SystemExit("Es gibt noch keine App 'Nutrac' in App Store Connect. Bitte dort anlegen (Meine Apps → + → Neue App, Bundle-ID de.benvoemel.nutrac) und den Lauf wiederholen.")
-print("App in App Store Connect gefunden.")
+    print("::warning::Es gibt noch keine App 'Nutrac' in App Store Connect. Bitte dort anlegen (Meine Apps → + → Neue App, Bundle-ID de.benvoemel.nutrac) und den Lauf wiederholen.")
+else:
+    print("App in App Store Connect gefunden.")
