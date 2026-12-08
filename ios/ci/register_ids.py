@@ -32,3 +32,19 @@ if st == 200 and not j.get("data"):
     print("::warning::Es gibt noch keine App 'Nutrac' in App Store Connect. Bitte dort anlegen (Meine Apps → + → Neue App, Bundle-ID de.benvoemel.nutrac) und den Lauf wiederholen.")
 else:
     print("App in App Store Connect gefunden.")
+
+# Schlüsseldatei sauber für Xcode schreiben (Zeilenumbrüche können beim Kopieren verloren gehen)
+import re, textwrap
+body = re.sub(r"-----[^-]+-----", "", key)
+body = re.sub(r"\s+", "", body)
+pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(body, 64)) + "\n-----END PRIVATE KEY-----\n"
+out = os.path.join(os.environ.get("RUNNER_TEMP", "."), "AuthKey_" + os.environ["ASC_KEY_ID"].strip() + ".p8")
+open(out, "w").write(pem)
+print("Schlüsseldatei geschrieben, Zeilen:", pem.count("\n"), "| im Secret:", key.count("\n") + 1)
+
+st, j = call("GET", "/v1/certificates?limit=5")
+print("Zugriff Zertifikate:", st)
+st, j = call("GET", "/v1/profiles?limit=5")
+print("Zugriff Profile:", st)
+if st == 403:
+    print("::warning::Der API-Schlüssel hat zu wenig Rechte. Er braucht den Zugriff 'Admin'.")
