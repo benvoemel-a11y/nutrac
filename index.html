@@ -558,7 +558,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["weight","Gewicht"],["plan","Routinen"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="58";
+const APP_VERSION="59";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -2235,13 +2235,16 @@ async function deleteKey(key){
       if($("#sheet").classList.contains("on")&&sheetCur)setTimeout(()=>{navBack=true;try{sheetCur()}finally{navBack=false}},150)}
   }catch(err){writeErr(err)}
 }
+let delLast={k:"",t:0};
+function delOnce(k){if(delLast.k===k&&Date.now()-delLast.t<1500)return;delLast={k,t:Date.now()};deleteKey(k)}
 (function swipeRows(){
-  let st=null;const W=96;
+  let st=null,delTap=null;const W=96;
   const closeAll=ex=>document.querySelectorAll(".sw.open").forEach(x=>{if(x!==ex){x.classList.remove("open");x.querySelector(".row").style.transform=""}});
   document.addEventListener("touchstart",e=>{
     const sw=e.target.closest(".sw");
     if(!sw){closeAll();st=null;return}
-    if(e.target.closest(".swdel"))return;
+    const dl=e.target.closest(".swdel");if(dl){delTap={el:dl,x:e.touches[0].clientX,y:e.touches[0].clientY};st=null;return}
+    delTap=null;
     closeAll(sw);
     st={sw,row:sw.querySelector(".row"),x0:e.touches[0].clientX,y0:e.touches[0].clientY,dx:0,axis:null,base:sw.classList.contains("open")?-W:0};
   },{passive:true});
@@ -2252,7 +2255,9 @@ async function deleteKey(key){
     let x=Math.min(0,st.base+dx);const wdt=st.sw.clientWidth;if(x<-W)x=-W+(x+W)*.6;
     st.dx=x;st.sw.classList.add("drag");st.row.style.transform=`translateX(${x}px)`;
   },{passive:true});
-  document.addEventListener("touchend",()=>{
+  document.addEventListener("touchend",e=>{
+    if(delTap){const t=e.changedTouches[0],d=delTap;delTap=null;
+      if(t&&Math.abs(t.clientX-d.x)<12&&Math.abs(t.clientY-d.y)<12){if(e.cancelable)e.preventDefault();swipeUsed=Date.now();delOnce(d.el.closest(".sw").dataset.sw)}return}
     if(!st)return;const {sw,row,dx,axis}=st;st=null;sw.classList.remove("drag");
     if(axis!=="x")return;
     swipeUsed=Date.now();
@@ -2260,7 +2265,7 @@ async function deleteKey(key){
     if(dx<-W/2){sw.classList.add("open");row.style.transform=`translateX(${-W}px)`}else{sw.classList.remove("open");row.style.transform=""}
   });
   document.addEventListener("click",e=>{
-    const d=e.target.closest(".swdel");if(d){e.stopPropagation();e.preventDefault();deleteKey(d.closest(".sw").dataset.sw);return}
+    const d=e.target.closest(".swdel");if(d){e.stopPropagation();e.preventDefault();delOnce(d.closest(".sw").dataset.sw);return}
     const sw=e.target.closest(".sw.open");if(sw){e.stopPropagation();e.preventDefault();sw.classList.remove("open");sw.querySelector(".row").style.transform="";return}
     if(Date.now()-swipeUsed<350){e.stopPropagation();e.preventDefault()}
   },true);
