@@ -1,0 +1,20 @@
+name: TestFlight-Tester eintragen
+on: workflow_dispatch
+jobs:
+  tester:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install --quiet pyjwt cryptography
+          python3 - <<'PY'
+          import os, re, textwrap
+          k = os.environ["ASC_KEY_P8"]; b = re.sub(r"\s+", "", re.sub(r"-----[^-]+-----", "", k))
+          open(os.path.join(os.environ["RUNNER_TEMP"], "AuthKey_" + os.environ["ASC_KEY_ID"].strip() + ".p8"), "w").write(
+            "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(b, 64)) + "\n-----END PRIVATE KEY-----\n")
+          PY
+          python3 ios/ci/testflight.py
