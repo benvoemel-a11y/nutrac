@@ -59,5 +59,6 @@ jobs:
           mkdir -p ~/.appstoreconnect/private_keys
           cp "$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8" ~/.appstoreconnect/private_keys/
           IPA=$(ls "$RUNNER_TEMP"/out/*.ipa)
-          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format normal
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format normal 2>&1 | tee "$RUNNER_TEMP/upload.log"
+          if grep -q "UPLOAD FAILED" "$RUNNER_TEMP/upload.log"; then exit 1; fi
           echo "Build $BUILD ist hochgeladen. In App Store Connect → TestFlight erscheint er nach der Verarbeitung (ca. 10–30 Min.)."

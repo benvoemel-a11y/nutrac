@@ -32,6 +32,7 @@
 	<dict>
 		<key>UIColorName</key><string>LaunchBg</string>
 	</dict>
+	<key>UIRequiresFullScreen</key><true/>
 	<key>UIStatusBarStyle</key><string>UIStatusBarStyleDefault</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array><string>UIInterfaceOrientationPortrait</string></array>
