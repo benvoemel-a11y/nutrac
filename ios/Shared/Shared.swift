@@ -1,11 +1,46 @@
 import Foundation
 import SwiftUI
 
-/// Gemeinsamer Speicher von App und Widget (App Group).
+/// Gemeinsamer Speicher von App und Widget (geteilter Schlüsselbund).
 enum Shared {
-    static let group = "group.de.benvoemel.nutrac"
     static let widgetKind = "NutracWidget"
-    static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
+    /// nur für das jeweilige Programm (App oder Widget)
+    static var local: UserDefaults { .standard }
+
+    private static var accessGroup: String {
+        let prefix = (Bundle.main.object(forInfoDictionaryKey: "TeamPrefix") as? String) ?? ""
+        return prefix + "de.benvoemel.nutrac.shared"
+    }
+
+    private static func query() -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "nutrac",
+         kSecAttrAccount as String: "shared",
+         kSecAttrAccessGroup as String: accessGroup]
+    }
+
+    /// Gemeinsame Werte: token, url, key, goal, wm, dark
+    static var store: [String: Any] {
+        var q = query()
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data,
+              let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [:] }
+        return o
+    }
+
+    static func save(_ o: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: o) else { return }
+        let q = query()
+        let upd: [String: Any] = [kSecValueData as String: data,
+                                  kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        if SecItemUpdate(q as CFDictionary, upd as CFDictionary) == errSecItemNotFound {
+            var add = q
+            upd.forEach { add[$0.key] = $0.value }
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
 
     struct Config {
         let token: String
@@ -14,10 +49,10 @@ enum Shared {
     }
 
     static var config: Config? {
-        let d = defaults
-        guard let t = d.string(forKey: "token"), !t.isEmpty,
-              let u = d.string(forKey: "url"), !u.isEmpty,
-              let k = d.string(forKey: "key"), !k.isEmpty else { return nil }
+        let d = store
+        guard let t = d["token"] as? String, !t.isEmpty,
+              let u = d["url"] as? String, !u.isEmpty,
+              let k = d["key"] as? String, !k.isEmpty else { return nil }
         return Config(token: t, url: u, key: k)
     }
 
@@ -106,9 +141,9 @@ struct Theme {
     let bg, card, fg, muted, track, wm, wmOn: Color
 
     static func current() -> Theme {
-        let d = Shared.defaults
-        let dark = d.bool(forKey: "dark")
-        let wmHex = d.string(forKey: "wm") ?? ""
+        let d = Shared.store
+        let dark = (d["dark"] as? Bool) ?? false
+        let wmHex = (d["wm"] as? String) ?? ""
         let wm = wmHex.isEmpty ? (dark ? Color(hex: "#ececec") : Color(hex: "#1d1d1d")) : Color(hex: wmHex)
         let light = ["#ffffff", "#f4f4f4", "#f2c230", "#ececec"].contains(wmHex.lowercased()) || (wmHex.isEmpty && dark)
         let wmOn = light ? Color(hex: "#151515") : Color(hex: "#f4f4f4")

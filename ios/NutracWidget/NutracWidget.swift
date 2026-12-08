@@ -18,7 +18,7 @@ struct AddMealIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        let d = Shared.defaults
+        let d = Shared.local
         var msg = "Nicht gespeichert – kein Netz?"
         if let c = Shared.config {
             do {
@@ -78,13 +78,13 @@ struct Provider: TimelineProvider {
     }
 
     private func load(withFlash: Bool) async -> NutracEntry {
-        let d = Shared.defaults
+        let d = Shared.local
         let today = Shared.dayKey()
         var flash: String? = nil
         if withFlash, let f = d.string(forKey: "flash"), Date().timeIntervalSince1970 - d.double(forKey: "flashAt") < 8 {
             flash = f
         }
-        let goal: Double? = d.object(forKey: "goal") != nil ? d.double(forKey: "goal") : nil
+        let goal: Double? = (Shared.store["goal"] as? NSNumber)?.doubleValue
         guard let c = Shared.config else {
             return NutracEntry(date: Date(), loggedIn: false, eaten: nil, goal: nil, meals: [], flash: flash)
         }

@@ -27,6 +27,7 @@ targets:
         INFOPLIST_FILE: Nutrac/Info.plist
         CODE_SIGN_ENTITLEMENTS: Nutrac/Nutrac.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PROVISIONING_PROFILE_SPECIFIER: "${PROFILE_APP}"
     dependencies:
       - target: NutracWidget
   NutracWidget:
@@ -42,6 +43,7 @@ targets:
         INFOPLIST_FILE: NutracWidget/Info.plist
         CODE_SIGN_ENTITLEMENTS: NutracWidget/NutracWidget.entitlements
         SKIP_INSTALL: YES
+        PROVISIONING_PROFILE_SPECIFIER: "${PROFILE_WIDGET}"
 schemes:
   Nutrac:
     build:

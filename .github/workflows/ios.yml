@@ -12,59 +12,52 @@ jobs:
     timeout-minutes: 45
     env:
       HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Neuestes Xcode wählen
         run: |
-          ls -d /Applications/Xcode*.app
           X=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
           echo "Nehme $X"
           sudo xcode-select -s "$X"
           xcodebuild -version
-
-      - name: Xcode-Projekt erzeugen
-        working-directory: ios
-        env:
-          DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
           brew install xcodegen
-          xcodegen generate
 
       - name: Probebau ohne Apple-Schlüssel
         if: env.HAS_KEY != 'true'
         run: |
+          cd ios && xcodegen generate && cd ..
           xcodebuild -project ios/Nutrac.xcodeproj -scheme Nutrac -configuration Release \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build | tail -40
           test ${PIPESTATUS[0]} -eq 0
 
-      - name: App-ID bei Apple anlegen
+      - name: App-IDs, Zertifikat und Profile bei Apple
         if: env.HAS_KEY == 'true'
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           python3 -m pip install --quiet --break-system-packages pyjwt cryptography || python3 -m pip install --quiet pyjwt cryptography
           python3 ios/ci/register_ids.py
+          python3 ios/ci/signing.py
 
       - name: Bauen und zu TestFlight hochladen
         if: env.HAS_KEY == 'true'
-        env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -o pipefail
-          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
-          test -s "$KEY"
+          cd ios && DEVELOPMENT_TEAM="$TEAM" xcodegen generate && cd ..
           BUILD=$((GITHUB_RUN_NUMBER + 1))
-          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           xcodebuild -project ios/Nutrac.xcodeproj -scheme Nutrac -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Nutrac.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD" "${AUTH[@]}" archive | tail -60
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/ci.keychain-db" \
+            CURRENT_PROJECT_VERSION="$BUILD" archive | grep -E "error|warning: .*sign|\*\*" | tail -40
           sed "s/TEAM_ID/$TEAM/" ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Nutrac.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/out" "${AUTH[@]}" | tail -60
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/out" | tail -30
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8" ~/.appstoreconnect/private_keys/
+          IPA=$(ls "$RUNNER_TEMP"/out/*.ipa)
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --output-format normal
           echo "Build $BUILD ist hochgeladen. In App Store Connect → TestFlight erscheint er nach der Verarbeitung (ca. 10–30 Min.)."

@@ -113,25 +113,21 @@ final class WebController: NSObject, ObservableObject, WKScriptMessageHandler, W
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
-        let d = Shared.defaults
         switch type {
         case "sync":
-            if let v = body["token"] as? String { d.set(v, forKey: "token") }
-            if let v = body["url"] as? String { d.set(v, forKey: "url") }
-            if let v = body["key"] as? String { d.set(v, forKey: "key") }
-            if let v = body["wm"] as? String { d.set(v, forKey: "wm") }
-            if let v = body["dark"] as? Bool { d.set(v, forKey: "dark") }
-            if let g = body["goal"], !(g is NSNull) { d.set(Shared.number(g), forKey: "goal") }
-            if let e = body["eaten"], !(e is NSNull) {
-                d.set(Shared.number(e), forKey: "eatenCache")
-                d.set(Shared.dayKey(), forKey: "eatenDay")
-            }
+            var d = Shared.store
+            for k in ["token", "url", "key", "wm"] { if let v = body[k] as? String { d[k] = v } }
+            if let v = body["dark"] as? Bool { d["dark"] = v }
+            if let g = body["goal"], !(g is NSNull) { d["goal"] = Shared.number(g) }
+            Shared.save(d)
             let bg = UIColor(Theme.current().bg)
             webView.backgroundColor = bg
             webView.scrollView.backgroundColor = bg
             WidgetCenter.shared.reloadAllTimelines()
         case "logout":
-            ["token", "goal", "eatenCache", "eatenDay", "mealsCache"].forEach { d.removeObject(forKey: $0) }
+            var d = Shared.store
+            d.removeValue(forKey: "token"); d.removeValue(forKey: "goal")
+            Shared.save(d)
             WidgetCenter.shared.reloadAllTimelines()
         case "share":
             share(body)
