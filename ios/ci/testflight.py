@@ -44,3 +44,17 @@ for u in j.get("data", []):
 st, j = call("GET", f"/v1/builds?filter[app]={app}&sort=-uploadedDate&limit=3")
 for b in j.get("data", []):
     print("Build", b["attributes"]["version"], "Status:", b["attributes"]["processingState"])
+
+# Einladung (erneut) senden und Status zeigen
+st, j = call("GET", f"/v1/betaTesters?filter[apps]={app}&limit=20")
+for t in j.get("data", []):
+    a = t["attributes"]
+    print("Tester-Status:", a.get("firstName"), a.get("state"), a.get("inviteType"))
+    st2, j2 = call("POST", "/v1/betaTesterInvitations", {"data": {"type": "betaTesterInvitations",
+        "relationships": {"app": {"data": {"type": "apps", "id": app}}, "betaTester": {"data": {"type": "betaTesters", "id": t["id"]}}}}})
+    print("Einladung gesendet:", st2, "" if st2 in (200, 201) else json.dumps(j2.get("errors", j2))[:300])
+st, j = call("GET", f"/v1/betaGroups/{grp['id']}/builds?limit=5")
+print("Builds in Gruppe:", [b["attributes"]["version"] for b in j.get("data", [])])
+st, j = call("GET", f"/v1/builds?filter[app]={app}&sort=-uploadedDate&limit=1&include=buildBetaDetail")
+for inc in j.get("included", []):
+    print("Beta-Status:", inc["attributes"])
