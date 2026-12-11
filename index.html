@@ -451,7 +451,7 @@ button{background:none;border:0;padding:0;cursor:pointer}
   <img src="icons/icon-w-180.png" alt="" class="iv-ic">
   <div class="iv-k">EINLADUNG</div>
   <h1>Gemeinsam<br>tracken<i>.</i></h1>
-  <p id="ivSub">Du wurdest zu Nutrac eingeladen – Kalorien, Gewicht und Sport, zusammen.</p>
+  <p id="ivSub">Du wurdest zu Nutrac eingeladen – Kalorien und Gewicht, zusammen.</p>
   <div class="iv-foot"><button class="iv-btn" id="ivYes">Annehmen →</button><button class="iv-alt" id="ivHave">Ich habe schon ein Konto</button></div>
 </div>
 <div id="login" hidden>
@@ -514,7 +514,6 @@ button{background:none;border:0;padding:0;cursor:pointer}
           </div>
 
           </div>
-          <div class="blk" data-block="plan" hidden><div class="card flush" id="planCard"></div></div>
 
           <div class="blk" data-block="entries">
 
@@ -556,9 +555,9 @@ const toU=(kg,u)=>(u||UNIT())==="lb"?kg*LB:kg;
 const fromU=(v,u)=>(u||UNIT())==="lb"?v/LB:v;
 const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
-const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["weight","Gewicht"],["plan","Routinen"],["entries","Einträge + Hinzufügen"]];
+const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["weight","Gewicht"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="59";
+const APP_VERSION="60";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -738,12 +737,10 @@ function renderToday(){
   renderPlan();renderGoal();applyLayout();renderBackup();if(S.users[S.me])applyTheme(S.users[S.me].theme);applyWordmark((S.users[S.me]||{}).wmColor);
   $("#addRow").hidden=!(isMine()&&S.canWrite&&S.me);
   const all=[...foods,...sports.sort((a,b)=>(a.t||0)-(b.t||0))];
-  const planOff=p&&layoutOf(p).find(x=>x.id==="plan").on===false;
-  const pending=isMine()&&S.canWrite&&(planOff||routineMode()==="planned")?S.routines.filter(r=>(r.days||[]).includes(wdOf(S.day))&&!S.food.some(e=>e.routineId===r.id)):[];
   const canDel=isMine()&&S.canWrite;
   const SW=(key,html)=>canDel?`<div class="sw" data-sw="${key}"><button class="swdel" tabindex="-1">Löschen</button>${html}</div>`:html;
   const extraRows=(DS.stepsEntry?SW("e:"+esc(DS.stepsEntry.id),`<button class="row" data-steps="1"><span class="t">${DS.stepsEntry.t?new Date(DS.stepsEntry.t).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}):""}</span><span class="n">Schritte<small>${fmt(DS.steps)} Schritte</small></span><span class="k">+ ${fmt(SP.k)}</span></button>`):"")
-    +pending.map(r=>`<button class="row prow" data-rt="${esc(r.id)}" aria-pressed="false"><span class="tick"></span><span class="n">${esc(r.name)}<small>geplant${r.min?" · "+fmt(r.min)+" min":""} · antippen zum Abhaken</small></span><span class="k">+ ${fmt(r.kcal)}</span></button>`).join("");
+;
   const el=$("#entries");
   if(!S.me){el.innerHTML=`<div class="empty">Wird geladen…</div>`;return}
   if(!p&&isMine()){
@@ -821,26 +818,7 @@ function renderGoal(){cacheSoon();
   </div>`;
 }
 function routineMode(){return (S.users[S.me]&&S.users[S.me].routineMode)||"all"}
-function renderPlan(){
-  const el=$("#planCard");
-  const can=isMine()&&S.canWrite&&S.me;
-  const wd=wdOf(S.day),mode=routineMode();
-  const byName=(a,b)=>String(a.name).localeCompare(String(b.name),"de");
-  const isToday=r=>(r.days||[]).includes(wd);
-  const todays=S.routines.filter(isToday).sort(byName);
-  const list=mode==="all"?[...todays,...S.routines.filter(r=>!isToday(r)).sort(byName)]:todays;
-  if(!can||!S.routines.length){el.parentElement.hidden=true;el.innerHTML="";return}
-  el.parentElement.hidden=false;
-  const doneN=list.filter(r=>S.food.some(e=>e.routineId===r.id)).length;
-  const tabs=`<div class="tabs" id="rtMode"><button data-m="all" aria-pressed="${mode==="all"}">Alle</button><button data-m="planned" aria-pressed="${mode==="planned"}">Nur geplante</button></div>`;
-  const head=`<div class="plan-h"><h2>Routinen</h2>${tabs}</div>`;
-  if(!list.length){el.innerHTML=head+`<div class="empty" style="padding-top:8px">Heute ist nichts geplant. ${mode==="planned"?"Auf „Alle“ tippen, um trotzdem eine Routine abzuhaken.":""}</div>`;return}
-  el.innerHTML=head+`<div class="list">`+list.map(r=>{
-    const done=S.food.some(e=>e.routineId===r.id),plan=isToday(r);
-    const days=(r.days||[]).length?[...r.days].sort().map(d=>WD[d-1]).join(" "):"ohne feste Tage";
-    return `<button class="row prow${done?" done":""}" data-rt="${esc(r.id)}" aria-pressed="${done}"><span class="tick${done?" on":""}"></span><span class="n">${esc(r.name)}<small>${[plan?"heute geplant":mode==="all"?days:"",r.min?fmt(r.min)+" min":""].filter(Boolean).join(" · ")}</small></span><span class="k">${fmt(r.kcal)}</span></button>`}).join("")+`</div>`+
-    `<div class="plan-h" style="padding-top:4px;padding-bottom:14px"><span>${doneN} erledigt</span></div>`;
-}
+function renderPlan(){} // Sport/Routinen entfernt
 async function setRoutineMode(m){
   const p=S.users[S.me];if(!p||routineMode()===m)return;
   const np={...p,routineMode:m};S.users={...S.users,[S.me]:np};renderPlan();
@@ -1034,7 +1012,7 @@ const PROFILE_HTML=`
       <button class="check" data-k="kcal"><i></i>Kalorien + Ziel</button>
       <button class="check" data-k="macros"><i></i>Makros</button>
       <button class="check" data-k="weight"><i></i>Gewicht + Verlauf</button>
-      <button class="check" data-k="entries"><i></i>Einträge + Sport</button>
+      <button class="check" data-k="entries"><i></i>Einträge</button>
     </div>
     <p class="hint">Ausgeschaltete Werte zeigt Nutrac deinen Freunden nicht mehr an.</p>
   </div>
@@ -2637,7 +2615,7 @@ const clearInv=()=>{INV=null;try{localStorage.removeItem(INV_KEY)}catch(e){}};
 async function showInvite(){
   const V=$("#invite");V.hidden=false;let who=null;
   try{const {data}=await SB.rpc("invite_info",{code:INV});if(data){who=data.name;if(!data.valid){$("#ivSub").textContent=`Diese Einladung ist abgelaufen. Frag ${who||"deinen Freund"} nach einem neuen Link – oder schau dir Nutrac trotzdem an.`;$("#ivYes").textContent="Zu Nutrac →";clearInv();who=null}}}catch(e){console.warn(e)}
-  if(who){$("#ivSub").textContent=`${who} hat dich zu Nutrac eingeladen – Kalorien, Gewicht und Sport, zusammen.`}
+  if(who){$("#ivSub").textContent=`${who} hat dich zu Nutrac eingeladen – Kalorien und Gewicht, zusammen.`}
   const go=mode=>{V.hidden=true;showLogin();if(INV)$("#lgIntro").textContent=`Einladung von ${who||"deinem Freund"} – nach der Anmeldung seid ihr direkt befreundet.`;if(mode==="up")$("#lgSwitch").click()};
   $("#ivYes").onclick=()=>go("up");$("#ivHave").onclick=()=>go("in");
 }
