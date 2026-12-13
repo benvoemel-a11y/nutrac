@@ -33,6 +33,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" media="print" onload="this.media='all'">
 <style>
+[data-block="weight"]{display:none!important}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 input[type=date]{font-size:16px!important}
 body{margin:0;font-size:14px;box-sizing:border-box;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -555,9 +556,9 @@ const toU=(kg,u)=>(u||UNIT())==="lb"?kg*LB:kg;
 const fromU=(v,u)=>(u||UNIT())==="lb"?v/LB:v;
 const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
-const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["weight","Gewicht"],["entries","Einträge + Hinzufügen"]];
+const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="60";
+const APP_VERSION="61";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -657,18 +658,21 @@ function writeErr(e){
 /* ---------- Rechnen ---------- */
 function plan(p,weightKg){
   if(!p) return null;
-  const w=weightKg||num(p.weight),h=num(p.height),a=num(p.age);
-  if(!w||!h||!a) return null;
+  const w=weightKg||num(p.weight),h=num(p.height),a=num(p.age),fixedK=Math.round(num(p.goalKcal));
+  if(!w||!h||!a){
+    if(!fixedK) return null;
+    return{bmr:0,tdee:0,target:fixedK,prot:Math.round(fixedK*.25/4),fat:Math.round(fixedK*.3/9),carbs:Math.round(fixedK*.45/4),w:0,d:0,stepMode:false,stepK:()=>0,stepsDefault:0,fixed:true};
+  }
   const bmr=10*w+6.25*h-5*a+(p.sex==="w"?-161:5); // Mifflin-St Jeor, immer mit aktuellem Gewicht
-  const stepMode=p.actMode==="steps";
+  const stepMode=!fixedK&&p.actMode==="steps";
   const tdee=bmr*(stepMode?1.2:num(p.act||1.375));
   const d=p.goal==="keep"?0:num(p.delta??500);
-  const target=Math.round(p.goal==="lose"?tdee-d:p.goal==="gain"?tdee+d:tdee);
+  const target=fixedK||Math.round(p.goal==="lose"?tdee-d:p.goal==="gain"?tdee+d:tdee);
   const prot=Math.round(w*num(p.protKg||1.8));
   const fat=Math.round(target*num(p.fatPct||25)/100/9);
   const carbs=num(p.carbG)>0?Math.round(num(p.carbG)):Math.max(0,Math.round((target-prot*4-fat*9)/4));
   const stepK=n=>Math.round(num(n)*w*0.0004); // bewusst vorsichtig gerechnet
-  return{bmr:Math.round(bmr),tdee:Math.round(tdee),target,prot,fat,carbs,w,d,stepMode,stepK,stepsDefault:num(p.stepsDefault)};
+  return{bmr:Math.round(bmr),tdee:Math.round(tdee),target,prot,fat,carbs,w,d,stepMode,stepK,stepsDefault:num(p.stepsDefault),fixed:!!fixedK};
 }
 function latestWeight(ws){if(!ws.length)return 0;return[...ws].sort((a,b)=>a.date<b.date?1:-1)[0].kg}
 
@@ -684,7 +688,7 @@ function renderWho(el){
 }
 
 function goalSheet(){
-  const g=S.goalInfo;if(!g)return;const SP=g.SP;
+  const g=S.goalInfo;if(!g||g.off)return;const SP=g.SP;
   openSheet("Tagesziel",`<div class="card calc">
     <div><span>Grundziel (${g.goal==="lose"?"Abnehmen":g.goal==="gain"?"Zunehmen":"Halten"})</span><span class="num">${fmt(g.target)} kcal</span></div>
     ${g.burned?`<div><span>Sport</span><span class="num">+ ${fmt(g.burned)} kcal</span></div>`:""}
@@ -719,7 +723,7 @@ function renderToday(){
     $("#kcalBar").classList.toggle("over",open<0);
     $("#kcalPct").textContent=fmt(pct)+" %";
     $("#subline").hidden=true;S.goalInfo={target:pl.target,burned,SP,goal:p.goal,total:goal,eaten};nativeSoon();
-    $("#subline").innerHTML=`<span>Ziel ${fmt(pl.target)}</span>${burned?`<span>· Sport + ${fmt(burned)}</span>`:""}${SP.on?`<button class="lnk" id="stepsLink" style="font:inherit;color:inherit">· ${SP.def?"Ø ":""}${fmt(SP.steps)} Schritte + ${fmt(SP.k)}</button>`:""}<span>· ${p.goal==="lose"?"Abnehmen":p.goal==="gain"?"Zunehmen":"Halten"}</span>`;
+    $("#subline").innerHTML=`<span>Ziel ${fmt(pl.target)}</span>${burned?`<span>· Sport + ${fmt(burned)}</span>`:""}${SP.on?`<button class="lnk" id="stepsLink" style="font:inherit;color:inherit">· ${SP.def?"Ø ":""}${fmt(SP.steps)} Schritte + ${fmt(SP.k)}</button>`:""}${pl.fixed?"":`<span>· ${p.goal==="lose"?"Abnehmen":p.goal==="gain"?"Zunehmen":"Halten"}</span>`}`;
     const carbs=pl.carbs+Math.round((burned+SP.k)/4);
     const C0=263.9;
     $("#macros").innerHTML='<div class="rings">'+[["Eiweiß",P,pl.prot],["Kohlenhydrate",C,carbs],["Fett",F,pl.fat]].map(([n,v,t])=>{
@@ -733,6 +737,10 @@ function renderToday(){
     $("#subline").innerHTML=isMine()?`<span>Noch kein Tagesziel – leg dein Profil an</span>`:`<span>Profil unvollständig</span>`;
     $("#macros").parentElement.hidden=true;
   }
+  const goalOff=!!p&&p.goalOn===false;
+  document.querySelector('[data-block="kcal"] .progress').style.display=goalOff?"none":"";
+  $("#open").parentElement.style.display=goalOff?"none":"";
+  if(goalOff){$("#subline").hidden=true;S.goalInfo={off:true,eaten};nativeSoon()}
 
   renderPlan();renderGoal();applyLayout();renderBackup();if(S.users[S.me])applyTheme(S.users[S.me].theme);applyWordmark((S.users[S.me]||{}).wmColor);
   $("#addRow").hidden=!(isMine()&&S.canWrite&&S.me);
@@ -952,6 +960,13 @@ function bindScrub(svg){
 let draft=null;
 const PROFILE_HTML=`
   <div class="card form">
+    <div class="card-title"><h2>Kalorienziel</h2><span>An / Aus</span></div>
+    <div class="fld"><span>Ziel</span>
+      <div class="seg" id="pGoalOn"><button data-v="on">An</button><button data-v="off">Aus</button></div></div>
+    <label class="fld" id="goalKcalFld"><span>kcal pro Tag</span><input class="in" type="text" inputmode="numeric" id="pGoalKcal" placeholder="z. B. 1500" autocomplete="off"></label>
+    <p class="hint" id="goalHint"></p>
+  </div>
+  <div class="card form">
     <div class="card-title"><h2>Profil</h2><span>Körper + Ziel</span></div>
     <label class="fld"><span>Name</span><input class="in" id="pName" maxlength="24" placeholder="z. B. Bene" autocomplete="off"></label>
     <div class="fld"><span>Geschlecht</span>
@@ -1056,6 +1071,7 @@ function fillProfile(){
   const p=S.users[S.me]||{};
   draft={name:p.name||"",sex:p.sex||"m",age:p.age||"",height:p.height||"",weight:latestWeight(S.view===S.me?S.weights:[])||p.weight||"",act:String(p.act||"1.375"),actMode:p.actMode||"level",stepsDefault:p.stepsDefault||"",goal:p.goal||"lose",delta:p.delta??500,protKg:p.protKg||1.8,fatPct:p.fatPct||25,carbG:p.carbG||"",share:shareOf(p),wmColor:p.wmColor||"schwarz",theme:p.theme||"grau",unit:p.unit||"kg",layout:layoutOf(p),addOrder:addOrderOf(p),goalKg:p.goalKg||""};
   draft.startKg=p.startKg||"";draft.startDate=p.startDate||keyOf(new Date());
+  draft.goalOn=p.goalOn===false?"off":"on";draft.goalKcal=p.goalKcal||"";$("#pGoalKcal").value=draft.goalKcal?de(draft.goalKcal):"";
   $("#pGoalKg").value=draft.goalKg?de(Math.round(toU(draft.goalKg,draft.unit)*10)/10):"";
   $("#pStartKg").value=draft.startKg?de(Math.round(toU(draft.startKg,draft.unit)*10)/10):"";
   $("#pStartDate").value=draft.startDate;$("#pStartDate").max=keyOf(new Date());
@@ -1066,6 +1082,7 @@ function fillProfile(){
 }
 function setSeg(sel,v){document.querySelectorAll(sel+" button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===String(v))))}
 function readDraft(){
+  draft.goalKcal=Math.round(num(String($("#pGoalKcal").value).replace(/\./g,"")))||"";
   draft.name=$("#pName").value.trim();
   draft.age=Math.round(num($("#pAge").value))||"";
   draft.height=Math.round(num($("#pHeight").value))||"";
@@ -1078,6 +1095,8 @@ function readDraft(){
   draft.protKg=num($("#stP").value)||1.8;draft.fatPct=num($("#stF").value)||25;draft.carbG=Math.round(num($("#stC").value))||"";
 }
 function renderProfileBits(){
+  setSeg("#pGoalOn",draft.goalOn);$("#goalKcalFld").hidden=draft.goalOn==="off";$("#calc").closest(".card").hidden=draft.goalOn==="off"||!!draft.goalKcal;
+  $("#goalHint").textContent=draft.goalOn==="off"?"Nutrac zählt nur zusammen, was du isst – ohne Ziel.":draft.goalKcal?"Dein festes Tagesziel. Leer lassen = aus deinem Profil berechnen.":"Leer = aus deinem Profil berechnet. Zahl eintragen = festes Ziel.";
   setSeg("#pSex",draft.sex);setSeg("#pAct",draft.act);setSeg("#pGoal",draft.goal);setSeg("#pUnit",draft.unit);$("#pKgLab").textContent="Gewicht "+draft.unit;
   const GRIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
   $("#pLayout").innerHTML=draft.layout.map((x,i)=>{const lab=BLOCKS.find(b=>b[0]===x.id)[1];
@@ -1143,7 +1162,8 @@ function sortable(PL,getList,canToggle,rerender){
 function openSettings(){
   openSheet("Einstellungen",PROFILE_HTML,b=>{
     fillProfile();
-    [["#pSex","sex"],["#pAct","act"],["#pActMode","actMode"],["#pGoal","goal"],["#pUnit","unit"],["#pTheme","theme"]].forEach(([sel,k])=>b.querySelector(sel).addEventListener("click",e=>{
+    b.querySelector("#pGoalKcal").addEventListener("input",()=>{readDraft();renderProfileBits()});
+    [["#pGoalOn","goalOn"],["#pSex","sex"],["#pAct","act"],["#pActMode","actMode"],["#pGoal","goal"],["#pUnit","unit"],["#pTheme","theme"]].forEach(([sel,k])=>b.querySelector(sel).addEventListener("click",e=>{
       const x=e.target.closest("button");if(!x)return;readDraft();draft[k]=x.dataset.v;
       if(k==="theme"){applyTheme(draft.theme);applyWordmark(draft.wmColor)}
       if(k==="unit"){$("#pKg").value=draft.weight?de(Math.round(toU(draft.weight,draft.unit)*10)/10):"";$("#pGoalKg").value=draft.goalKg?de(Math.round(toU(draft.goalKg,draft.unit)*10)/10):"";$("#pStartKg").value=draft.startKg?de(Math.round(toU(draft.startKg,draft.unit)*10)/10):""}
@@ -1243,21 +1263,23 @@ function foldCards(b,key){
 function say(m,bad){const st=$("#pStatus");if(!st)return;st.textContent=m;st.style.color=bad?"var(--alert)":"var(--muted)"}
 async function saveProfile(){
   readDraft();
-  const miss=[!draft.age&&"Alter",!draft.height&&"Größe",!draft.weight&&"Gewicht"].filter(Boolean);
+  if(draft.goalOn==="on"&&draft.goalKcal&&(draft.goalKcal<800||draft.goalKcal>6000)){say("Kalorienziel bitte zwischen 800 und 6.000.",true);return}
+  const needBody=draft.goalOn==="on"&&!draft.goalKcal;
+  const miss=needBody?[!draft.age&&"Alter",!draft.height&&"Größe",!draft.weight&&"Gewicht"].filter(Boolean):[];
   if(miss.length){const pc=$("#pName").closest(".card");pc&&pc.classList.remove("closed");say("Es fehlt noch: "+miss.join(", ")+".",true);return}
-  if(draft.age<12||draft.age>99){say("Alter bitte zwischen 12 und 99.",true);return}
-  if(draft.height<120||draft.height>230){say("Größe bitte in cm, z. B. 166.",true);return}
-  if(draft.weight<30||draft.weight>300){say(draft.unit==="lb"?"Gewicht bitte in lb, z. B. 118.":"Gewicht bitte in kg, z. B. 53,5.",true);return}
+  if(draft.age&&(draft.age<12||draft.age>99)){say("Alter bitte zwischen 12 und 99.",true);return}
+  if(draft.height&&(draft.height<120||draft.height>230)){say("Größe bitte in cm, z. B. 166.",true);return}
+  if(draft.weight&&(draft.weight<30||draft.weight>300)){say(draft.unit==="lb"?"Gewicht bitte in lb, z. B. 118.":"Gewicht bitte in kg, z. B. 53,5.",true);return}
   const btn=$("#pSave");btn.disabled=true;say("Speichert …");
   await ready;
   const p={...(S.users[S.me]||{}),name:draft.name||"Ich",sex:draft.sex,age:draft.age,height:draft.height,weight:draft.weight,act:num(draft.act),actMode:draft.actMode,stepsDefault:draft.stepsDefault||0,goal:draft.goal,delta:draft.goal==="keep"?(S.users[S.me]?.delta??500):draft.delta,
     protKg:Math.min(3.5,Math.max(.8,draft.protKg)),fatPct:Math.min(45,Math.max(15,draft.fatPct)),carbG:draft.carbG||0,showMacros:draft.layout.find(x=>x.id==="macros").on,layout:draft.layout.map(x=>({id:x.id,on:x.on})),addOrder:draft.addOrder.map(x=>({id:x.id,on:x.on})),unit:draft.unit,wmColor:draft.wmColor,theme:draft.theme,goalKg:draft.goal==="keep"?(S.users[S.me]?.goalKg||0):(draft.goalKg||0),
-    startKg:draft.goal==="keep"?(S.users[S.me]?.startKg||0):(draft.goalKg?(draft.startKg||draft.weight):0),startDate:draft.startDate,share:{...draft.share},updated:Date.now()};
+    startKg:draft.goal==="keep"?(S.users[S.me]?.startKg||0):(draft.goalKg?(draft.startKg||draft.weight):0),startDate:draft.startDate,share:{...draft.share},goalOn:draft.goalOn!=="off",goalKcal:draft.goalKcal||0,updated:Date.now()};
   try{
     await store.saveProfile(S.me,p);
     S.users={...S.users,[S.me]:p};
     const lw=latestWeight(S.view===S.me?S.weights:[]);
-    if(Math.abs(lw-draft.weight)>.05) await store.setWeight(S.me,keyOf(new Date()),draft.weight);
+    if(draft.weight&&Math.abs(lw-draft.weight)>.05) await store.setWeight(S.me,keyOf(new Date()),draft.weight);
     render();say("Gespeichert.");toast("Profil gespeichert");setTimeout(closeSheet,600);
   }catch(err){
     console.warn(err);
@@ -2322,7 +2344,7 @@ async function nativeSync(){
     let wm="";try{wm=localStorage.getItem("nutrac-wm")||""}catch(e){}
     const msg={type:"sync",token:nativeTok,url:C.SUPABASE_URL,key:C.SUPABASE_ANON_KEY,wm,
       dark:document.documentElement.dataset.theme==="dunkel",
-      goal:(S.view===S.me&&S.day===t&&g)?g.total:null,eaten:(S.view===S.me&&S.day===t&&g)?g.eaten:null,day:t};
+      goal:(S.view===S.me&&S.day===t&&g&&!g.off)?g.total:null,eaten:(S.view===S.me&&S.day===t&&g)?g.eaten:null,day:t};
     const k=JSON.stringify(msg);if(k===nativeLast)return;nativeLast=k;nativeSend(msg);
   }catch(e){console.warn(e)}
 }
