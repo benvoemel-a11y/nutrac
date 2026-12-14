@@ -558,7 +558,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="61";
+const APP_VERSION="62";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -677,6 +677,7 @@ function plan(p,weightKg){
 function latestWeight(ws){if(!ws.length)return 0;return[...ws].sort((a,b)=>a.date<b.date?1:-1)[0].kg}
 
 /* ---------- Rendering ---------- */
+function maxDay(){const d=new Date();d.setDate(d.getDate()+30);return keyOf(d)} // bis 30 Tage im Voraus eintragen
 function viewProfile(){return S.users[S.view]||null}
 function isMine(){return S.view===S.me}
 
@@ -701,7 +702,7 @@ function renderToday(){
   const d=parseKey(S.day),today=keyOf(new Date());
   const lbl=d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
   $("#dayLabel").textContent=S.day===today?lbl:lbl;
-  $("#nextDay").style.visibility=S.day>=today?"hidden":"visible";
+  $("#nextDay").style.visibility=S.day>=maxDay()?"hidden":"visible";
 
   const p=viewProfile();
   const pl=plan(p,latestWeight(S.weights));
@@ -772,7 +773,7 @@ function goalCalc(p,ws,hist){
   const today=keyOf(new Date());
   const startDate=p.startDate||today;
   const byDay={};hist.forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e)});
-  const dayDef=k=>{const es=byDay[k]||[];if(!es.some(e=>e.kind!=="sport"))return null;
+  const dayDef=k=>{if(k>today)return null;const es=byDay[k]||[];if(!es.some(e=>e.kind!=="sport"))return null;
     const st=dayStats(es);return dir*(pl.tdee+st.burned+stepsOf(pl,st).k-st.eaten)};
   const sumRange=(from,to)=>{let sum=0,n=0;const d=parseKey(from),end=parseKey(to);
     while(d<=end){const v=dayDef(keyOf(d));if(v!=null){sum+=v;n++}d.setDate(d.getDate()+1)}return{sum:Math.round(sum),n}};
@@ -1481,7 +1482,7 @@ function resubscribe(){
 
 /* ---------- Ereignisse ---------- */
 $("#prevDay").onclick=()=>{const d=parseKey(S.day);d.setDate(d.getDate()-1);S.day=keyOf(d);resubscribe()};
-$("#nextDay").onclick=()=>{const d=parseKey(S.day);d.setDate(d.getDate()+1);if(keyOf(d)<=keyOf(new Date())){S.day=keyOf(d);resubscribe()}};
+$("#nextDay").onclick=()=>{const d=parseKey(S.day);d.setDate(d.getDate()+1);if(keyOf(d)<=maxDay()){S.day=keyOf(d);resubscribe()}};
 $("#dayLabel").onclick=()=>{S.day=keyOf(new Date());resubscribe()};
 document.addEventListener("click",e=>{
   const g=e.target.closest("[data-open]");if(g){openSettings();return}
@@ -1527,7 +1528,7 @@ function weightQuick(){
   const lw=latestWeight(S.weights);
   openSheet("Gewicht",`
     <div class="f2">
-      <label class="fld"><span>Datum</span><input class="in" type="date" id="qDate" value="${S.day}" max="${keyOf(new Date())}"></label>
+      <label class="fld"><span>Datum</span><input class="in" type="date" id="qDate" value="${S.day>keyOf(new Date())?keyOf(new Date()):S.day}" max="${keyOf(new Date())}"></label>
       <label class="fld"><span>Gewicht ${UNIT()}</span><input class="in big-in" type="text" inputmode="decimal" id="qKg" placeholder="${lw?fw(lw):"0,0"}" autocomplete="off"></label>
     </div>
     <p class="hint">Auch für frühere Tage – einfach das Datum ändern. Der Eintrag erscheint sofort im Graphen.</p>
