@@ -84,7 +84,8 @@ struct Provider: TimelineProvider {
         if withFlash, let f = d.string(forKey: "flash"), Date().timeIntervalSince1970 - d.double(forKey: "flashAt") < 8 {
             flash = f
         }
-        let goal: Double? = (Shared.store["goal"] as? NSNumber)?.doubleValue
+        // Widget zeigt nur noch die gegessenen Kalorien – kein Ziel, kein "offen"/"drüber"
+        let goal: Double? = nil
         guard let c = Shared.config else {
             return NutracEntry(date: Date(), loggedIn: false, eaten: nil, goal: nil, meals: [], flash: flash)
         }
@@ -109,7 +110,7 @@ struct Provider: TimelineProvider {
 }
 
 extension NutracEntry {
-    static let sample = NutracEntry(date: Date(), loggedIn: true, eaten: 1240, goal: 2050, meals: [
+    static let sample = NutracEntry(date: Date(), loggedIn: true, eaten: 1240, goal: nil, meals: [
         SavedMeal(id: "1", name: "Haferflocken", kcal: 296, amount: 80, unit: "g", pieceName: nil),
         SavedMeal(id: "2", name: "Toast", kcal: 100, amount: 2, unit: "piece", pieceName: "Scheibe"),
         SavedMeal(id: "3", name: "Skyr", kcal: 158, amount: 250, unit: "g", pieceName: nil),
