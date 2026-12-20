@@ -433,7 +433,10 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .sheet.drag{transition:none}
 .sw{position:relative;overflow:hidden;border-top:1.5px solid var(--line)}
 .list>.sw:first-child{border-top:0}
-.sw>.row{border-top:0;background:var(--card);position:relative;z-index:1;transition:transform .25s cubic-bezier(.22,.8,.24,1);touch-action:pan-y}
+.sw>.row{border-top:0;background:var(--card);position:relative;z-index:1;transition:transform .34s cubic-bezier(.2,.9,.25,1);touch-action:pan-y;will-change:transform;backface-visibility:hidden}
+.sw>.row:active{transform:none}
+.sw.gone{transition:height .26s cubic-bezier(.4,0,.2,1),opacity .2s;opacity:0}
+.swdel{transition:opacity .15s}
 .sw.drag>.row{transition:none}
 .swdel{position:absolute;right:0;top:0;bottom:0;width:96px;background:var(--alert);color:#fff;font-family:var(--mono);font-size:14px;font-weight:500}
 .bkp{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -680,7 +683,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="67";
+const APP_VERSION="68";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -1411,7 +1414,9 @@ async function saveProfile(){
     S.users={...S.users,[S.me]:p};
     const lw=latestWeight(S.view===S.me?S.weights:[]);
     if(draft.weight&&Math.abs(lw-draft.weight)>.05) await store.setWeight(S.me,keyOf(new Date()),draft.weight);
-    render();say("Gespeichert.");toast("Profil gespeichert");setTimeout(closeSheet,600);
+    try{localStorage.removeItem("nutrac-fold")}catch(e){}
+    document.querySelectorAll("#sheet .card.fold").forEach(c=>c.classList.add("closed"));
+    render();say("Gespeichert.");toast("Gespeichert");setTimeout(closeSheet,250);
   }catch(err){
     console.warn(err);
     if(err&&err.code==="invalid_argument"){S.canWrite=false;say("Keine Schreibrechte für diese App. Lass dich als Editor einladen.",true)}
@@ -2434,7 +2439,8 @@ async function deleteKey(key){
 let delLast={k:"",t:0};
 function delOnce(k){if(delLast.k===k&&Date.now()-delLast.t<1500)return;delLast={k,t:Date.now()};deleteKey(k)}
 (function swipeRows(){
-  let st=null,delTap=null;const W=96;
+  let st=null,delTap=null,raf=0;const W=96;
+  const collapse=(sw,fn)=>{if(!sw){fn();return}const h=sw.offsetHeight;sw.style.height=h+"px";sw.offsetHeight;sw.classList.add("gone");sw.style.height="0px";setTimeout(fn,250)};
   const closeAll=ex=>document.querySelectorAll(".sw.open").forEach(x=>{if(x!==ex){x.classList.remove("open");x.querySelector(".row").style.transform=""}});
   document.addEventListener("touchstart",e=>{
     const sw=e.target.closest(".sw");
@@ -2449,19 +2455,19 @@ function delOnce(k){if(delLast.k===k&&Date.now()-delLast.t<1500)return;delLast={
     if(!st.axis&&(Math.abs(dx)>8||Math.abs(dy)>8))st.axis=Math.abs(dx)>Math.abs(dy)?"x":"y";
     if(st.axis!=="x")return;
     let x=Math.min(0,st.base+dx);const wdt=st.sw.clientWidth;if(x<-W)x=-W+(x+W)*.6;
-    st.dx=x;st.sw.classList.add("drag");st.row.style.transform=`translateX(${x}px)`;
+    st.dx=x;st.sw.classList.add("drag");const r=st.row;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{r.style.transform=`translateX(${x}px)`});
   },{passive:true});
   document.addEventListener("touchend",e=>{
     if(delTap){const t=e.changedTouches[0],d=delTap;delTap=null;
-      if(t&&Math.abs(t.clientX-d.x)<12&&Math.abs(t.clientY-d.y)<12){if(e.cancelable)e.preventDefault();swipeUsed=Date.now();delOnce(d.el.closest(".sw").dataset.sw)}return}
-    if(!st)return;const {sw,row,dx,axis}=st;st=null;sw.classList.remove("drag");
+      if(t&&Math.abs(t.clientX-d.x)<12&&Math.abs(t.clientY-d.y)<12){if(e.cancelable)e.preventDefault();swipeUsed=Date.now();const sw=d.el.closest(".sw"),k=sw.dataset.sw;if(delLast.k===k&&Date.now()-delLast.t<1500)return;delLast={k,t:Date.now()};collapse(sw,()=>deleteKey(k))}return}
+    if(!st)return;const {sw,row,dx,axis}=st;st=null;cancelAnimationFrame(raf);sw.classList.remove("drag");
     if(axis!=="x")return;
     swipeUsed=Date.now();
-    if(dx<-sw.clientWidth*.6){row.style.transform=`translateX(${-sw.clientWidth}px)`;deleteKey(sw.dataset.sw);return}
+    if(dx<-sw.clientWidth*.6){row.style.transform=`translateX(${-sw.clientWidth}px)`;const k=sw.dataset.sw;setTimeout(()=>collapse(sw,()=>deleteKey(k)),180);return}
     if(dx<-W/2){sw.classList.add("open");row.style.transform=`translateX(${-W}px)`}else{sw.classList.remove("open");row.style.transform=""}
   });
   document.addEventListener("click",e=>{
-    const d=e.target.closest(".swdel");if(d){e.stopPropagation();e.preventDefault();delOnce(d.closest(".sw").dataset.sw);return}
+    const d=e.target.closest(".swdel");if(d){e.stopPropagation();e.preventDefault();const sw=d.closest(".sw"),k=sw.dataset.sw;if(delLast.k===k&&Date.now()-delLast.t<1500)return;delLast={k,t:Date.now()};collapse(sw,()=>deleteKey(k));return}
     const sw=e.target.closest(".sw.open");if(sw){e.stopPropagation();e.preventDefault();sw.classList.remove("open");sw.querySelector(".row").style.transform="";return}
     if(Date.now()-swipeUsed<350){e.stopPropagation();e.preventDefault()}
   },true);

@@ -1,6 +1,6 @@
 // Nutrac Service Worker – hält die App-Dateien offline bereit.
 // Bei jedem Update die Versionsnummer erhöhen, dann holen sich die Handys die neue Version.
-const VERSION = "nutrac-v67";
+const VERSION = "nutrac-v68";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icons/icon-f-180.png", "icons/icon-f-192.png", "icons/icon-f-512.png"];
 
 self.addEventListener("install", e => {
