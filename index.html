@@ -477,6 +477,16 @@ body{font-family:var(--sans);letter-spacing:-.01em}
 .big .val{font-size:clamp(28px,8.5vw,36px);font-weight:700;letter-spacing:-.01em;line-height:1.05}
 #eaten{color:var(--acc)}
 #burnVal{color:var(--c-p)}
+.fab{display:none!important}
+.ktiles .card{padding:14px 16px;gap:2px}
+.ktiles .kt-h{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.ktiles .lab{font-size:15px;color:var(--fg)}
+.ktiles .val{font-size:clamp(26px,8vw,32px);line-height:1.1}
+.kplus{width:32px;height:32px;border-radius:50%;background:var(--acc-bg);color:var(--acc);display:grid;place-items:center;flex:none}
+#burnPlus{background:rgba(166,255,0,.18);color:var(--c-p)}
+.kplus svg{width:16px;height:16px}
+.kplus:active{transform:scale(.9)}
+.kcard .big{grid-template-columns:1fr}
 #burnBox{cursor:pointer}
 .big .unit{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--faint);text-transform:uppercase}
 .big .over{color:var(--alert)}
@@ -597,13 +607,15 @@ body{font-family:var(--sans);letter-spacing:-.01em}
           </div>
 
           <div class="blk" data-block="kcal">
-          <div class="card kcard">
+          <div class="card kcard" id="kcardMain">
           <div class="progress"><svg class="kring" viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="48"/><circle class="fg" id="kRingFg" cx="60" cy="60" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6"/></svg><div class="bar" id="kcalBar" hidden><i></i></div><div class="pct" id="kcalPct">0 %</div></div>
           <div class="big" id="bigKcal" role="button" tabindex="0" aria-label="Tagesziel anzeigen">
-            <div><div class="lab">Gegessen</div><div class="val" id="eaten">0</div><div class="unit">kcal</div></div>
-            <div id="burnBox" hidden><div class="lab">Verbrauch</div><div class="val" id="burnVal">–</div><div class="unit" id="burnUnit">kcal</div></div>
             <div><div class="lab" id="openLab">Offen</div><div class="val" id="open">–</div><div class="unit">kcal</div></div>
           </div>
+          </div>
+          <div class="vtiles ktiles">
+            <div class="card"><div class="kt-h"><span class="lab">Gegessen</span><button class="kplus" id="eatPlus" aria-label="Essen eintragen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div><span class="val" id="eaten">0</span><span class="unit">kcal</span></div>
+            <div class="card" id="burnBox"><div class="kt-h"><span class="lab">Verbrauch</span><button class="kplus" id="burnPlus" aria-label="Verbrauch eintragen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div><span class="val" id="burnVal">–</span><span class="unit" id="burnUnit">kcal</span></div>
           </div>
           <div class="sub" id="subline"></div>
           </div>
@@ -668,7 +680,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="65";
+const APP_VERSION="66";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -854,7 +866,9 @@ function renderToday(){
   const goalOff=!!p&&p.goalOn===false&&!dayGoal;
   // Verbrauch unter „Gegessen“: aus dem Verbrauchsrechner, sonst aus dem Profil geschätzt
   {const est=pl&&pl.bmr?Math.round(pl.tdee+burned+SP.k):0,bv=dayGoal||est;
-   $("#burnBox").hidden=!bv;$("#burnVal").textContent=fmt(bv);$("#burnUnit").textContent=dayGoal?"kcal · Rechner":"kcal · geschätzt";}
+   $("#burnVal").textContent=bv?fmt(bv):"–";$("#burnUnit").textContent=dayGoal?"kcal · Rechner":bv?"kcal · geschätzt":"kcal";
+   const mine=isMine()&&S.canWrite;$("#eatPlus").hidden=!mine;$("#burnPlus").hidden=!mine;}
+  $("#kcardMain").style.display=goalOff?"none":"";
   document.querySelector('[data-block="kcal"] .progress').style.display=goalOff?"none":"";
   $("#open").parentElement.style.display=goalOff?"none":"";
   if(goalOff){$("#subline").hidden=true;S.goalInfo={off:true,eaten};nativeSoon()}
@@ -1611,6 +1625,7 @@ document.addEventListener("click",e=>{
   if(acc||dec){const b=acc||dec;b.disabled=true;store.answerRequest((acc||dec).dataset[acc?"acc":"dec"],!!acc).then(r=>toast(acc?"Ihr seid jetzt befreundet":"Anfrage abgelehnt")).catch(err=>{b.disabled=false;writeErr(err)});return}
   if(can){can.disabled=true;store.cancelRequest(can.dataset.can).then(()=>toast("Anfrage zurückgezogen")).catch(err=>{can.disabled=false;writeErr(err)});return}
   if(e.target.closest("#goalCard")){toggleGoal();return}
+  if(e.target.closest("#eatPlus")){openAdd();return}
   if(e.target.closest("#burnBox")&&isMine()&&S.canWrite){calcSheet();return}
   if(e.target.closest("#bigKcal")&&S.goalInfo){goalSheet();return}
   if(e.target.closest("#stepsLink")||e.target.closest("[data-steps]")){if(isMine()&&S.canWrite)stepsForm();return}
