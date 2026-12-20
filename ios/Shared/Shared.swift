@@ -148,7 +148,7 @@ struct Theme {
         let light = ["#ffffff", "#f4f4f4", "#f2c230", "#ececec"].contains(wmHex.lowercased()) || (wmHex.isEmpty && dark)
         let wmOn = light ? Color(hex: "#151515") : Color(hex: "#f4f4f4")
         return dark
-            ? Theme(bg: Color(hex: "#131313"), card: Color(hex: "#1d1d1d"), fg: Color(hex: "#ececec"), muted: Color(hex: "#a6a6a6"), track: Color(hex: "#2e2e2e"), wm: wm, wmOn: wmOn)
+            ? Theme(bg: Color(hex: "#000000"), card: Color(hex: "#1c1c1e"), fg: Color(hex: "#ffffff"), muted: Color(hex: "#8e8e93"), track: Color(hex: "#2c2c2e"), wm: wm, wmOn: wmOn)
             : Theme(bg: Color(hex: "#8b8b8b"), card: Color(hex: "#959595"), fg: Color(hex: "#1d1d1d"), muted: Color(hex: "#3f3f3f"), track: Color(hex: "#7a7a7a"), wm: wm, wmOn: wmOn)
     }
 }
