@@ -382,6 +382,11 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .card.fold.closed>.card-title::after{transform:translateY(1px) rotate(-45deg)}
 .card.fold.closed>:not(.card-title){display:none!important}
 .calc{display:grid;gap:0}
+.vtiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.vtiles .card{display:grid;gap:4px}
+.vtiles .lab{font-family:var(--mono);font-size:12px;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
+.vtiles .val{font-family:var(--mono);font-size:26px;font-weight:500;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.vtiles .unit{font-family:var(--mono);font-size:13px;color:var(--muted)}
 .calc div{display:flex;justify-content:space-between;padding:12px 0;border-top:1.5px solid var(--line);font-size:15px}
 .calc div:first-child{border-top:0}
 .calc div .num{font-size:15px}
@@ -558,13 +563,13 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="62";
+const APP_VERSION="63";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
 function applyTheme(t){t=t==="dunkel"?"dunkel":"grau";const r=document.documentElement;if(t==="dunkel")r.dataset.theme="dunkel";else delete r.dataset.theme;
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==="dunkel"?"#131313":"#8b8b8b";document.querySelectorAll("link[data-s]").forEach(l=>l.href="splash/"+t+"-"+l.dataset.s+".png");try{localStorage.setItem("nutrac-theme",t)}catch(e){}}
-const ADD_ITEMS=[["saved","Gespeicherte Lebensmittel"],["barcode","Barcode scannen"],["manual","Manuell eintragen"],["weight","Gewicht"]];
+const ADD_ITEMS=[["saved","Gespeicherte Lebensmittel"],["barcode","Barcode scannen"],["manual","Manuell eintragen"],["weight","Gewicht"],["calc","Verbrauch"]];
 function addOrderOf(p){
   p=p||{};
   let l=Array.isArray(p.addOrder)?p.addOrder.map(x=>x&&x.id==="meals"?{...x,id:"saved"}:x).filter(x=>x&&ADD_ITEMS.some(a=>a[0]===x.id)).map(x=>({id:x.id,on:x.on!==false})):[];
@@ -665,13 +670,13 @@ function plan(p,weightKg){
   }
   const bmr=10*w+6.25*h-5*a+(p.sex==="w"?-161:5); // Mifflin-St Jeor, immer mit aktuellem Gewicht
   const stepMode=!fixedK&&p.actMode==="steps";
-  const tdee=bmr*(stepMode?1.2:num(p.act||1.375));
+  const tdee=bmr*(stepMode?1.23:num(p.act||1.375)); // Schritt-Modus: Grundumsatz + Alltag (Grundumsatz × 0,23) + Schritte
   const d=p.goal==="keep"?0:num(p.delta??500);
   const target=fixedK||Math.round(p.goal==="lose"?tdee-d:p.goal==="gain"?tdee+d:tdee);
   const prot=Math.round(w*num(p.protKg||1.8));
   const fat=Math.round(target*num(p.fatPct||25)/100/9);
   const carbs=num(p.carbG)>0?Math.round(num(p.carbG)):Math.max(0,Math.round((target-prot*4-fat*9)/4));
-  const stepK=n=>Math.round(num(n)*w*0.0004); // bewusst vorsichtig gerechnet
+  const stepK=n=>Math.round(num(n)*w*0.00041); // gleiche Formel wie im Verbrauchsrechner
   return{bmr:Math.round(bmr),tdee:Math.round(tdee),target,prot,fat,carbs,w,d,stepMode,stepK,stepsDefault:num(p.stepsDefault),fixed:!!fixedK};
 }
 function latestWeight(ws){if(!ws.length)return 0;return[...ws].sort((a,b)=>a.date<b.date?1:-1)[0].kg}
@@ -715,15 +720,16 @@ function renderToday(){
   const P=foods.reduce((s,e)=>s+num(e.p),0),C=foods.reduce((s,e)=>s+num(e.c),0),F=foods.reduce((s,e)=>s+num(e.f),0);
 
   $("#eaten").textContent=fmt(eaten);
+  const dayGoal=Math.round(num(((p||{}).dayGoals||{})[S.day]));
   if(pl){
-    const goal=pl.target+burned+SP.k, open=goal-eaten, pct=goal>0?eaten/goal*100:0;
+    const goal=dayGoal||pl.target+burned+SP.k, open=goal-eaten, pct=goal>0?eaten/goal*100:0;
     $("#open").textContent=fmt(Math.abs(open));
     $("#open").classList.toggle("over",open<0);
     $("#openLab").textContent=open<0?"drüber":"offen";
     $("#kcalBar").firstElementChild.style.width=Math.min(100,pct)+"%";
     $("#kcalBar").classList.toggle("over",open<0);
     $("#kcalPct").textContent=fmt(pct)+" %";
-    $("#subline").hidden=true;S.goalInfo={target:pl.target,burned,SP,goal:p.goal,total:goal,eaten};nativeSoon();
+    $("#subline").hidden=true;S.goalInfo={target:pl.target,burned,SP,goal:p.goal,total:goal,eaten,dayGoal};nativeSoon();
     $("#subline").innerHTML=`<span>Ziel ${fmt(pl.target)}</span>${burned?`<span>· Sport + ${fmt(burned)}</span>`:""}${SP.on?`<button class="lnk" id="stepsLink" style="font:inherit;color:inherit">· ${SP.def?"Ø ":""}${fmt(SP.steps)} Schritte + ${fmt(SP.k)}</button>`:""}${pl.fixed?"":`<span>· ${p.goal==="lose"?"Abnehmen":p.goal==="gain"?"Zunehmen":"Halten"}</span>`}`;
     const carbs=pl.carbs+Math.round((burned+SP.k)/4);
     const C0=263.9;
@@ -738,7 +744,7 @@ function renderToday(){
     $("#subline").innerHTML=isMine()?`<span>Noch kein Tagesziel – leg dein Profil an</span>`:`<span>Profil unvollständig</span>`;
     $("#macros").parentElement.hidden=true;
   }
-  const goalOff=!!p&&p.goalOn===false;
+  const goalOff=!!p&&p.goalOn===false&&!dayGoal;
   document.querySelector('[data-block="kcal"] .progress').style.display=goalOff?"none":"";
   $("#open").parentElement.style.display=goalOff?"none":"";
   if(goalOff){$("#subline").hidden=true;S.goalInfo={off:true,eaten};nativeSoon()}
@@ -1571,6 +1577,7 @@ const ICON={
   saved:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z"/></svg>',
   barcode:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M7 8v8M10 8v8M12.5 8v8M15 8v8M17 8v8"/></svg>',
   steps:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5ZM5.5 15.5l5 .8-.6 3.2a2.5 2.5 0 0 1-5-.8l.6-3.2ZM16 7c2 0 3 2 3 5s-1 5-3 5-3-2-3-5 1-5 3-5Z"/></svg>',
+  flame:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5c.6 2.9 4.5 4.6 4.5 9.2a4.5 4.5 0 0 1-9 0c0-1.9.9-3.3 2.1-4.3.2 1.5.9 2.4 1.8 2.8-.2-2.6-.1-5.4.6-7.7z"/></svg>',
   scale:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 9a5 5 0 0 1 7 0M12 9.5l1.2-2"/></svg>'
 };
 
@@ -1585,6 +1592,7 @@ function openAdd(){
     barcode:`<button class="opt" id="optBarcode">${ICON.barcode}<span><b>Barcode scannen</b><small>Werte kommen aus Open Food Facts</small></span></button>`,
     manual:`<button class="opt" id="optManual">${ICON.pen}<span><b>Manuell eintragen</b><small>Werte pro 100 g und Menge</small></span></button>`,
     sport:`<button class="opt" id="optSport">${ICON.run}<span><b>Aktivität</b><small>Sport und extra Schritte – kcal kommen zu den offenen dazu</small></span></button>`,
+    calc:`<button class="opt" id="optCalc">${ICON.flame}<span><b>Verbrauch</b><small>Grundumsatz, Schritte und Sport – Tagesverbrauch ausrechnen</small></span></button>`,
     weight:`<button class="opt" id="optWeight">${ICON.scale}<span><b>Gewicht</b><small>Heute oder nachträglich eintragen</small></span></button>`
   };
   const html=(addOrderOf(p).filter(x=>x.on).map(x=>H[x.id]).join("\n")||`<p class="hint">Alle Punkte sind ausgeblendet.</p>`)
@@ -1592,9 +1600,70 @@ function openAdd(){
   openSheet("Hinzufügen",html,
   b=>{
     const on=(sel,fn)=>{const x=b.querySelector(sel);if(x)x.onclick=fn};
-    on("#optManual",()=>foodForm({}));on("#optBarcode",()=>barcodeSheet());on("#optSport",sportForm);on("#optWeight",weightQuick);
+    on("#optManual",()=>foodForm({}));on("#optBarcode",()=>barcodeSheet());on("#optSport",sportForm);on("#optWeight",weightQuick);on("#optCalc",calcSheet);
     on("#optSaved",savedSheet);on("#addArrange",arrangeSheet);
   },{reopen:openAdd});
+}
+/* ---------- Verbrauchsrechner ---------- */
+const VC={mode:"day",steps:"",km:"",kcal:"",min:""};
+const intIn=v=>Math.max(0,Math.round(parseFloat(String(v).replace(/[.\s]/g,"").replace(",","."))||0));
+const decIn=v=>Math.max(0,parseFloat(String(v).replace(",","."))||0);
+function burnCalc(p,kg,o){
+  const bmr=10*kg+6.25*num(p.height)-5*num(p.age)+(p.sex==="w"?-161:5);
+  const steps=intIn(o.steps),km=o.mode==="run"?decIn(o.km):0;
+  const daySteps=Math.max(0,Math.round(steps-km*800));
+  const day=bmr*0.23+daySteps*0.00041*kg;
+  const sport=o.mode==="day"?0:Math.max(0,(intIn(o.kcal)-intIn(o.min))*0.9);
+  const total=Math.round(bmr)+Math.round(day)+Math.round(sport);
+  return{bmr:Math.round(bmr),daySteps,day:Math.round(day),sport:Math.round(sport),total};
+}
+function calcSheet(){
+  const p=S.users[S.me]||{},kg=latestWeight(S.weights)||num(p.weight);
+  if(!kg||!num(p.height)||!num(p.age)){
+    openSheet("Verbrauch",`<p class="hint" style="margin:0">Für den Rechner braucht Nutrac Alter, Größe und Gewicht. Trag sie im Rädchen oben rechts unter „Profil“ ein.</p>`);return}
+  const delta=num(p.delta??500);
+  openSheet("Verbrauch",`
+    <div class="seg" id="vcMode"><button data-v="day">Alltag</button><button data-v="run">+ Lauf</button><button data-v="bike">+ Rad</button></div>
+    <div class="card form">
+      <label class="fld"><span>Schritte gesamt</span><input class="in big-in" type="text" inputmode="numeric" id="vcSteps" placeholder="0" autocomplete="off"></label>
+      <div class="f3" id="vcRun"><label class="fld"><span>km</span><input class="in" type="text" inputmode="decimal" id="vcKm" placeholder="0" autocomplete="off"></label>
+        <label class="fld"><span>kcal Uhr</span><input class="in" type="text" inputmode="numeric" id="vcKcalR" placeholder="0" autocomplete="off"></label>
+        <label class="fld"><span>Minuten</span><input class="in" type="text" inputmode="numeric" id="vcMinR" placeholder="0" autocomplete="off"></label></div>
+      <div class="f2" id="vcBike"><label class="fld"><span>kcal Uhr</span><input class="in" type="text" inputmode="numeric" id="vcKcalB" placeholder="0" autocomplete="off"></label>
+        <label class="fld"><span>Minuten</span><input class="in" type="text" inputmode="numeric" id="vcMinB" placeholder="0" autocomplete="off"></label></div>
+    </div>
+    <div class="card calc" id="vcCalc"></div>
+    <div class="vtiles"><div class="card"><span class="lab">Halten</span><span class="val" id="vcKeep">0</span><span class="unit">kcal</span></div>
+      <div class="card"><span class="lab">Abnehmen</span><span class="val" id="vcLose">0</span><span class="unit">− ${fmt(delta)} kcal</span></div></div>
+    <button class="btn" id="vcTake">Als Tagesziel übernehmen</button>`,
+  b=>{
+    const q=x=>b.querySelector(x);
+    q("#vcSteps").value=VC.steps;q("#vcKm").value=VC.km;q("#vcKcalR").value=q("#vcKcalB").value=VC.kcal;q("#vcMinR").value=q("#vcMinB").value=VC.min;
+    let res=null;
+    const draw=()=>{
+      setSeg("#vcMode",VC.mode);q("#vcRun").hidden=VC.mode!=="run";q("#vcBike").hidden=VC.mode!=="bike";
+      res=burnCalc(p,kg,VC);
+      q("#vcCalc").innerHTML=`<div><span>Grundumsatz</span><span class="num">${fmt(res.bmr)} kcal</span></div>
+        <div><span>Alltag · ${fmt(res.daySteps)} Schritte</span><span class="num">${fmt(res.day)} kcal</span></div>
+        ${VC.mode!=="day"?`<div><span>Sport netto</span><span class="num">${fmt(res.sport)} kcal</span></div>`:""}
+        <div class="total"><span>Gesamtverbrauch</span><span class="num">${fmt(res.total)} kcal</span></div>`;
+      q("#vcKeep").textContent=fmt(res.total);q("#vcLose").textContent=fmt(Math.max(0,res.total-delta));
+      q("#vcTake").textContent=S.day===keyOf(new Date())?"Als Tagesziel übernehmen":"Als Ziel für "+parseKey(S.day).toLocaleDateString("de-DE",{day:"numeric",month:"numeric"})+" übernehmen";
+    };
+    q("#vcMode").querySelectorAll("button").forEach(x=>x.onclick=()=>{VC.mode=x.dataset.v;
+      if(VC.mode==="run"){q("#vcKcalR").value=VC.kcal;q("#vcMinR").value=VC.min}else if(VC.mode==="bike"){q("#vcKcalB").value=VC.kcal;q("#vcMinB").value=VC.min}draw()});
+    const bind=(id,key)=>q(id).addEventListener("input",e=>{VC[key]=e.target.value;draw()});
+    bind("#vcSteps","steps");bind("#vcKm","km");bind("#vcKcalR","kcal");bind("#vcKcalB","kcal");bind("#vcMinR","min");bind("#vcMinB","min");
+    q("#vcTake").onclick=async()=>{
+      const pr=S.users[S.me];if(!pr){toast("Leg zuerst dein Profil an");return}
+      if(!res||res.total<500){toast("Bitte zuerst Schritte eintragen");return}
+      const dg={...(pr.dayGoals||{}),[S.day]:res.total};
+      Object.keys(dg).sort().slice(0,-120).forEach(k=>delete dg[k]);
+      const np={...pr,dayGoals:dg,updated:Date.now()};S.users={...S.users,[S.me]:np};
+      try{await store.saveProfile(S.me,np);closeSheet();renderToday();toast("Tagesziel: "+fmt(res.total)+" kcal")}catch(err){writeErr(err)}
+    };
+    draw();
+  });
 }
 function pwSheet(){
   openSheet("Passwort ändern",`
