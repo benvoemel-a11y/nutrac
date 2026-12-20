@@ -213,6 +213,8 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .grip svg{width:20px;height:20px}
 .lrow:first-child{border-top:0}
 .lrow .check{flex:1}
+.lrow .mo-k{width:58px;flex:none;color:var(--faint);font-size:14px}
+.lrow .mo-n{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lrow .check:disabled{opacity:.6}
 .mv{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;color:var(--muted);flex:none}
 .mv svg{width:16px;height:16px}
@@ -683,7 +685,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="69";
+const APP_VERSION="70";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -1811,15 +1813,34 @@ function pwSheet(){
     };
   });
 }
+// eigene Reihenfolge der gespeicherten Lebensmittel (Profil: mealOrder); Neue kommen alphabetisch ans Ende
+function mealsOrdered(){
+  const ord=((S.users[S.me]||{}).mealOrder)||[],pos=new Map(ord.map((id,i)=>[id,i]));
+  return [...S.meals].sort((a,b)=>{const pa=pos.has(a.id)?pos.get(a.id):1e9,pb=pos.has(b.id)?pos.get(b.id):1e9;return pa-pb||String(a.name).localeCompare(String(b.name),"de")});
+}
+function mealOrderSheet(){
+  const list=mealsOrdered().map(m=>({id:m.id,name:m.name,kcal:mealKcal(m)}));
+  const GRIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
+  const draw=()=>{const el=$("#moList");if(el)el.innerHTML=list.map((x,i)=>`<div class="lrow"><span class="mo-k num">${fmt(x.kcal)}</span><span class="mo-n">${esc(x.name)}</span><button class="grip" data-gi="${i}" aria-label="${esc(x.name)} verschieben">${GRIP}</button></div>`).join("")};
+  openSheet("Reihenfolge",`<div class="card form"><div id="moList"></div></div>
+    <p class="hint" style="margin:0">Am Griff rechts ziehen zum Sortieren.</p>
+    <button class="btn" id="moSave">Speichern</button>`,
+  b=>{draw();sortable(b.querySelector("#moList"),()=>list,()=>false,draw);
+    b.querySelector("#moSave").onclick=async()=>{const pr=S.users[S.me];if(!pr){toast("Leg zuerst dein Profil an");return}
+      const np={...pr,mealOrder:list.map(x=>x.id),updated:Date.now()};S.users={...S.users,[S.me]:np};
+      try{await store.saveProfile(S.me,np);toast("Reihenfolge gespeichert");goBack()}catch(err){writeErr(err)}}});
+}
 function savedSheet(){
-  const ms=[...S.meals].sort((a,b)=>String(a.name).localeCompare(String(b.name),"de"));
+  const ms=mealsOrdered();
   openSheet("Gespeichert",`
     ${ms.length>5?`<input class="in" id="svSearch" type="search" placeholder="Suchen …" autocomplete="off">`:""}
     ${ms.length?`<div class="card flush"><div class="list">${ms.map(m=>`<button class="row" data-meal="${esc(m.id)}" data-name="${esc(String(m.name).toLowerCase())}"><span class="t">${fmt(mealKcal(m))}</span><span class="n">${esc(m.name)}<small>${mealLine(m)}</small></span><span class="k">›</span></button>`).join("")}</div></div>`
       :`<p class="hint" style="margin:0">Noch nichts gespeichert. Leg Lebensmittel einmal an – pro 100 g (z. B. Hähnchenbrust) oder pro Stück (z. B. 1 Toast = 50 kcal). Danach gibst du nur noch die Gramm oder die Anzahl ein.</p>`}
-    <button class="opt" id="mealNew">${ICON.pen}<span><b>Neues Lebensmittel speichern</b><small>pro 100 g oder pro Stück · auch per Barcode</small></span></button>`,
+    <button class="opt" id="mealNew">${ICON.pen}<span><b>Neues Lebensmittel speichern</b><small>pro 100 g oder pro Stück · auch per Barcode</small></span></button>
+    ${ms.length>1?`<button class="opt" id="mealSort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg><span><b>Reihenfolge ändern</b><small>per Ziehen sortieren</small></span></button>`:""}`,
   b=>{
     b.querySelector("#mealNew").onclick=()=>mealForm(null);
+    const so=b.querySelector("#mealSort");if(so)so.onclick=mealOrderSheet;
     b.querySelectorAll("[data-meal]").forEach(x=>x.onclick=()=>{const m=S.meals.find(q=>q.id===x.dataset.meal);if(m)quickMeal(m)});
     const sv=b.querySelector("#svSearch");if(sv)sv.addEventListener("input",()=>{const q=sv.value.trim().toLowerCase();b.querySelectorAll("[data-meal]").forEach(x=>{x.hidden=!!q&&!x.dataset.name.includes(q)})});
   },{reopen:savedSheet});
