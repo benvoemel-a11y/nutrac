@@ -28,8 +28,8 @@
 <link rel="apple-touch-startup-image" data-s="320x568@2" href="splash/dunkel-320x568@2.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
 <script>try{var wc=localStorage.getItem("nutrac-wm");if(wc){document.documentElement.style.setProperty("--wm",wc)}if(true){var R=document.documentElement;R.dataset.theme="dunkel";R.style.background="#000";document.querySelector('meta[name=theme-color]').content="#131313";document.querySelectorAll("link[data-s]").forEach(function(l){l.href="splash/dunkel-"+l.dataset.s+".png"})}}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-w-180.png">
-<link rel="icon" type="image/png" href="icons/icon-w-192.png">
+<link rel="apple-touch-icon" href="icons/icon-f-180.png">
+<link rel="icon" type="image/png" href="icons/icon-f-192.png">
 <style>
 [data-block="weight"]{display:none!important}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
@@ -567,7 +567,7 @@ body{font-family:var(--sans);letter-spacing:-.01em}
 <body>
 
 <div id="invite" hidden>
-  <img src="icons/icon-w-180.png" alt="" class="iv-ic">
+  <img src="icons/icon-f-180.png" alt="" class="iv-ic">
   <div class="iv-k">EINLADUNG</div>
   <h1>Gemeinsam<br>tracken<i>.</i></h1>
   <p id="ivSub">Du wurdest zu Nutrac eingeladen – Kalorien und Gewicht, zusammen.</p>
@@ -680,7 +680,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="66";
+const APP_VERSION="67";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
