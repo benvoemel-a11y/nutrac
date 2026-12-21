@@ -685,7 +685,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="71";
+const APP_VERSION="72";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -870,8 +870,9 @@ function renderToday(){
   }
   const goalOff=!!p&&p.goalOn===false&&!dayGoal;
   // Verbrauch unter „Gegessen“: aus dem Verbrauchsrechner, sonst aus dem Profil geschätzt
-  {const est=pl&&pl.bmr?Math.round(pl.tdee+burned+SP.k):0,bv=dayGoal||est;
-   $("#burnVal").textContent=bv?fmt(bv):"–";$("#burnUnit").textContent=dayGoal?"kcal · Rechner":bv?"kcal · geschätzt":"kcal";
+  {const est=pl&&pl.bmr?Math.round(pl.tdee+burned+SP.k):0,cin=isMine()?calcFor(p,S.day):null,kgN=latestWeight(S.weights)||num((p||{}).weight);
+   const fromCalc=cin&&(intIn(cin.steps)||intIn(cin.kcal))&&kgN&&num(p.height)&&num(p.age)?burnCalc(p,kgN,cin).total:0,bv=dayGoal||fromCalc||est;
+   $("#burnVal").textContent=bv?fmt(bv):"–";$("#burnUnit").textContent=dayGoal||fromCalc?"kcal · Rechner":bv?"kcal · geschätzt":"kcal";
    const mine=isMine()&&S.canWrite;$("#eatPlus").hidden=!mine;$("#burnPlus").hidden=!mine;}
   $("#kcardMain").style.display=goalOff?"none":"";
   document.querySelector('[data-block="kcal"] .progress').style.display=goalOff?"none":"";
@@ -1738,7 +1739,19 @@ function openAdd(){
   },{reopen:openAdd});
 }
 /* ---------- Verbrauchsrechner ---------- */
-const VC={mode:"day",steps:"",km:"",kcal:""};
+let VC={mode:"day",steps:"",km:"",kcal:""};
+// Rechner-Eingaben pro Tag merken (Profil: dayCalc), damit sie nach dem Schließen bleiben
+let vcTimer=0,vcDay="";
+function calcFor(p,day){const c=((p||{}).dayCalc||{})[day];return c?{mode:c.mode||"day",steps:c.steps||"",km:c.km||"",kcal:c.kcal||""}:null}
+function saveCalcSoon(day,o){
+  try{localStorage.setItem("nutrac-calc-"+day,JSON.stringify(o))}catch(e){}
+  clearTimeout(vcTimer);vcTimer=setTimeout(async()=>{
+    const pr=S.users[S.me];if(!pr)return;
+    const dc={...(pr.dayCalc||{}),[day]:{...o}};Object.keys(dc).sort().slice(0,-60).forEach(k=>delete dc[k]);
+    const np={...pr,dayCalc:dc,updated:Date.now()};S.users={...S.users,[S.me]:np};
+    try{await store.saveProfile(S.me,np);if(!$("#sheet").classList.contains("on"))renderToday()}catch(err){console.warn(err)}
+  },700);
+}
 const intIn=v=>Math.max(0,Math.round(parseFloat(String(v).replace(/[.\s]/g,"").replace(",","."))||0));
 const decIn=v=>Math.max(0,parseFloat(String(v).replace(",","."))||0);
 function burnCalc(p,kg,o){
@@ -1769,6 +1782,9 @@ function calcSheet(){
     <button class="btn" id="vcTake">Als Tagesziel übernehmen</button>`,
   b=>{
     const q=x=>b.querySelector(x);
+    if(vcDay!==S.day||!VC.steps&&!VC.kcal){let ls=null;try{ls=JSON.parse(localStorage.getItem("nutrac-calc-"+S.day)||"null")}catch(e){}
+      VC=calcFor(p,S.day)||ls||{mode:"day",steps:"",km:"",kcal:""};vcDay=S.day}
+    const day=S.day;
     q("#vcSteps").value=VC.steps;q("#vcKm").value=VC.km;q("#vcKcalR").value=q("#vcKcalB").value=VC.kcal;
     let res=null;
     const draw=()=>{
@@ -1781,9 +1797,9 @@ function calcSheet(){
       q("#vcKeep").textContent=fmt(res.total);q("#vcLose").textContent=fmt(Math.max(0,res.total-delta));
       q("#vcTake").textContent=S.day===keyOf(new Date())?"Als Tagesziel übernehmen":"Als Ziel für "+parseKey(S.day).toLocaleDateString("de-DE",{day:"numeric",month:"numeric"})+" übernehmen";
     };
-    q("#vcMode").querySelectorAll("button").forEach(x=>x.onclick=()=>{VC.mode=x.dataset.v;
+    q("#vcMode").querySelectorAll("button").forEach(x=>x.onclick=()=>{VC.mode=x.dataset.v;saveCalcSoon(day,VC);
       if(VC.mode==="run")q("#vcKcalR").value=VC.kcal;else if(VC.mode==="bike")q("#vcKcalB").value=VC.kcal;draw()});
-    const bind=(id,key)=>q(id).addEventListener("input",e=>{VC[key]=e.target.value;draw()});
+    const bind=(id,key)=>q(id).addEventListener("input",e=>{VC[key]=e.target.value;draw();saveCalcSoon(day,VC)});
     bind("#vcSteps","steps");bind("#vcKm","km");bind("#vcKcalR","kcal");bind("#vcKcalB","kcal");
     q("#vcTake").onclick=async()=>{
       const pr=S.users[S.me];if(!pr){toast("Leg zuerst dein Profil an");return}
