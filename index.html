@@ -213,15 +213,14 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .grip svg{width:20px;height:20px}
 .lrow:first-child{border-top:0}
 .lrow .check{flex:1}
-.wkcard{display:grid;gap:14px}
-.wk-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.wk-grid>div{display:grid;gap:2px}
-.wk-grid .lab{font-size:13px;font-weight:600;color:var(--faint)}
-.wk-grid .val{font-size:clamp(24px,7vw,30px);font-weight:700;line-height:1.1}
-.wk-grid .unit{font-size:12px;font-weight:600;color:var(--faint)}
-.wk-bal{display:flex;justify-content:space-between;align-items:baseline;border-top:.5px solid var(--line);padding-top:12px;font-weight:600}
-.wk-bal b{font-size:18px}
-.wk-sub{font-size:13px;color:var(--faint);margin-top:-8px}
+.wkcard{display:grid;gap:8px;padding:12px 16px}
+.wk-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.wk-h b{font-size:15px;font-weight:700}
+.wk-h span{font-size:12px;font-weight:600;color:var(--faint)}
+.wk-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wk-row>div{display:grid;gap:1px}
+.wk-row .lab{font-size:11px;font-weight:600;color:var(--faint);white-space:nowrap}
+.wk-row .val{font-size:18px;font-weight:700;line-height:1.15}
 .lrow .mo-k{width:58px;flex:none;color:var(--faint);font-size:14px}
 .lrow .mo-n{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lrow .check:disabled{opacity:.6}
@@ -696,7 +695,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["week","Woche"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="73";
+const APP_VERSION="74";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -972,15 +971,14 @@ function renderWeek(){
   const w=weekStats();if(!w){blk.hidden=true;return}
   const on=layoutOf(S.users[S.me]).find(x=>x.id==="week");blk.hidden=on&&on.on===false;
   const dl=k=>parseKey(k).toLocaleDateString("de-DE",{weekday:"short"}).replace(".","");
-  if(!w.n){el.innerHTML=`<div class="card-title"><h2>Woche</h2><span>ab Mo</span></div><p class="hint" style="margin:0">Ab morgen siehst du hier deinen Ø Verbrauch und was du im Schnitt gegessen hast.</p>`;return}
+  if(!w.n){el.innerHTML=`<div class="wk-h"><b>Woche</b><span>ab morgen Ø-Werte</span></div>`;return}
   const range=w.n===1?dl(w.last):`${dl(w.mon)}–${dl(w.last)}`;
-  el.innerHTML=`<div class="card-title"><h2>Woche</h2><span>${range} · ${w.n} ${w.n===1?"Tag":"Tage"}</span></div>
-    <div class="wk-grid">
-      <div><span class="lab">Ø Verbrauch</span><span class="val num" style="color:var(--c-p)">${fmt(w.burn)}</span><span class="unit">kcal / Tag</span></div>
-      <div><span class="lab">Ø Gegessen</span><span class="val num" style="color:var(--acc)">${fmt(w.eaten)}</span><span class="unit">kcal / Tag</span></div>
-    </div>
-    <div class="wk-bal"><span>${w.bal>=0?"Defizit":"Überschuss"} diese Woche</span><b class="num">${fmt(Math.abs(w.bal))} kcal</b></div>
-    <div class="wk-sub">Ø ${w.bal>=0?"−":"+"} ${fmt(Math.abs(Math.round(w.bal/w.n)))} kcal pro Tag · ≈ ${de(Math.round(Math.abs(w.bal)/KCAL_PER_KG*100)/100)} kg</div>`;
+  el.innerHTML=`<div class="wk-h"><b>Woche</b><span>${range} · ${w.n} ${w.n===1?"Tag":"Tage"}</span></div>
+    <div class="wk-row">
+      <div><span class="lab">Ø Verbrauch</span><span class="val num" style="color:var(--c-p)">${fmt(w.burn)}</span></div>
+      <div><span class="lab">Ø Gegessen</span><span class="val num" style="color:var(--acc)">${fmt(w.eaten)}</span></div>
+      <div><span class="lab">${w.bal>=0?"Defizit":"Überschuss"}</span><span class="val num">${fmt(Math.abs(w.bal))}</span></div>
+    </div>`;
 }
 function renderGoal(){cacheSoon();renderWeek();
   const el=$("#goalCard");if(!el)return;
