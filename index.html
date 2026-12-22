@@ -695,7 +695,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["week","Woche"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="74";
+const APP_VERSION="75";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -837,6 +837,7 @@ function goalSheet(){
   </div>${SP.on&&isMine()&&S.canWrite?`<button class="btn ghost" id="gsSteps">Schritte eintragen</button>`:""}`,b=>{const x=b.querySelector("#gsSteps");if(x)x.onclick=stepsForm});
 }
 function renderToday(){
+  try{renderWeek()}catch(e){console.warn(e)}
   const d=parseKey(S.day),today=keyOf(new Date());
   const lbl=d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
   $("#dayLabel").textContent=S.day===today?lbl:lbl;
@@ -945,7 +946,7 @@ function goalCalc(p,ws,hist){
 function goalOpen(){try{return localStorage.getItem("nutrac-goal-open")==="1"}catch(e){return false}}
 function toggleGoal(){const v=!goalOpen();try{localStorage.setItem("nutrac-goal-open",v?"1":"0")}catch(e){}
   const el=$("#goalCard");el.setAttribute("aria-expanded",String(v));const d=el.querySelector(".gdet");if(d)d.hidden=!v}
-/* ---------- Woche: Ø Verbrauch und Ø gegessen der fertigen Tage seit Montag ---------- */
+/* ---------- Woche: Ø Verbrauch und Ø gegessen aller Tage dieser Woche (Mo–So) mit Einträgen ---------- */
 function dayBurn(p,k,es,kg){
   const dg=Math.round(num(((p||{}).dayGoals||{})[k]));if(dg)return dg;
   const ci=calcFor(p,k);
@@ -958,12 +959,13 @@ function weekStats(){
   const t=new Date(),today=keyOf(t),mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));
   const byDay={};S.hist.forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e)});
   const days=[];const d=new Date(mon);
-  while(keyOf(d)<today){const k=keyOf(d),es=byDay[k]||[];
+  const sun=new Date(mon);sun.setDate(mon.getDate()+6);const sunK=keyOf(sun);
+  while(keyOf(d)<=sunK){const k=keyOf(d),es=k===today&&S.day===today?S.food:(byDay[k]||[]);
     if(es.some(e=>!e.kind||e.kind==="food")){const eaten=dayStats(es).eaten,burn=dayBurn(p,k,es,kg);if(burn)days.push({k,eaten,burn})}
     d.setDate(d.getDate()+1)}
   if(!days.length)return{n:0,mon:keyOf(mon)};
   const sb=days.reduce((a,x)=>a+x.burn,0),se=days.reduce((a,x)=>a+x.eaten,0);
-  return{n:days.length,mon:keyOf(mon),last:days[days.length-1].k,burn:Math.round(sb/days.length),eaten:Math.round(se/days.length),bal:Math.round(sb-se),days};
+  return{n:days.length,mon:keyOf(mon),first:days[0].k,last:days[days.length-1].k,burn:Math.round(sb/days.length),eaten:Math.round(se/days.length),bal:Math.round(sb-se),days};
 }
 function renderWeek(){
   const el=$("#weekCard");if(!el)return;const blk=el.parentElement;
@@ -971,8 +973,8 @@ function renderWeek(){
   const w=weekStats();if(!w){blk.hidden=true;return}
   const on=layoutOf(S.users[S.me]).find(x=>x.id==="week");blk.hidden=on&&on.on===false;
   const dl=k=>parseKey(k).toLocaleDateString("de-DE",{weekday:"short"}).replace(".","");
-  if(!w.n){el.innerHTML=`<div class="wk-h"><b>Woche</b><span>ab morgen Ø-Werte</span></div>`;return}
-  const range=w.n===1?dl(w.last):`${dl(w.mon)}–${dl(w.last)}`;
+  if(!w.n){el.innerHTML=`<div class="wk-h"><b>Woche</b><span>noch keine Einträge</span></div>`;return}
+  const range=w.n===1?dl(w.last):`${dl(w.first)}–${dl(w.last)}`;
   el.innerHTML=`<div class="wk-h"><b>Woche</b><span>${range} · ${w.n} ${w.n===1?"Tag":"Tage"}</span></div>
     <div class="wk-row">
       <div><span class="lab">Ø Verbrauch</span><span class="val num" style="color:var(--c-p)">${fmt(w.burn)}</span></div>
