@@ -695,7 +695,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["week","Woche"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="76";
+const APP_VERSION="77";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -856,7 +856,8 @@ function renderToday(){
   $("#eaten").textContent=fmt(eaten);
   const dayGoal=Math.round(num(((p||{}).dayGoals||{})[S.day]));
   // Verbrauch des Tages: übernommen > Rechner-Eingaben > aus dem Profil geschätzt
-  const est=pl&&pl.bmr?Math.round(pl.tdee+burned+SP.k):0,cin=calcFor(p,S.day),kgN=latestWeight(S.weights)||num((p||{}).weight);
+  const cin=calcFor(p,S.day),kgN=latestWeight(S.weights)||num((p||{}).weight);
+  const est=kgN&&num((p||{}).height)&&num((p||{}).age)?burnCalc(p,kgN,{mode:"day",steps:0}).total:0; // Grundbedarf: Grundumsatz + Alltag, ohne Schritte
   const fromCalc=cin&&(intIn(cin.steps)||intIn(cin.kcal))&&kgN&&num((p||{}).height)&&num((p||{}).age)?burnCalc(p,kgN,cin).total:0,bv=dayGoal||fromCalc||est;
   const useBurn=!!p&&p.goalOn===false; // Ziel aus = Ring zeigt „Offen“ bis zum Verbrauch
   if(pl&&(!useBurn||bv)){
@@ -884,7 +885,7 @@ function renderToday(){
     $("#macros").parentElement.hidden=true;
   }
   const goalOff=useBurn&&!bv;
-  {$("#burnVal").textContent=bv?fmt(bv):"–";$("#burnUnit").textContent=dayGoal||fromCalc?"kcal · Rechner":bv?"kcal · geschätzt":"kcal";
+  {$("#burnVal").textContent=bv?fmt(bv):"–";$("#burnUnit").textContent=dayGoal||fromCalc?"kcal · Rechner":bv?"kcal · ohne Schritte":"kcal";
    const mine=isMine()&&S.canWrite;$("#eatPlus").hidden=!mine;$("#burnPlus").hidden=!mine;}
   $("#kcardMain").style.display=goalOff?"none":"";
   document.querySelector('[data-block="kcal"] .progress').style.display=goalOff?"none":"";
@@ -952,7 +953,7 @@ function dayBurn(p,k,es,kg){
   const dg=Math.round(num(((p||{}).dayGoals||{})[k]));if(dg)return dg;
   const ci=calcFor(p,k);
   if(ci&&(intIn(ci.steps)||intIn(ci.kcal))&&kg&&num(p.height)&&num(p.age))return burnCalc(p,kg,ci).total;
-  const pl=plan(p,kg);if(!pl||!pl.bmr)return 0;const st=dayStats(es);return Math.round(pl.tdee+st.burned+stepsOf(pl,st).k);
+  return kg&&num(p.height)&&num(p.age)?burnCalc(p,kg,{mode:"day",steps:0}).total:0;
 }
 function weekStats(){
   const p=S.users[S.me];if(!p)return null;
