@@ -695,7 +695,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["week","Woche"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="77";
+const APP_VERSION="78";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -802,7 +802,7 @@ function plan(p,weightKg){
     return{bmr:0,tdee:0,target:fixedK,prot:Math.round(fixedK*.25/4),fat:Math.round(fixedK*.3/9),carbs:Math.round(fixedK*.45/4),w:0,d:0,stepMode:false,stepK:()=>0,stepsDefault:0,fixed:true};
   }
   const bmr=10*w+6.25*h-5*a+(p.sex==="w"?-161:5); // Mifflin-St Jeor, immer mit aktuellem Gewicht
-  const stepMode=!fixedK&&p.actMode==="steps";
+  const stepMode=false; // Standard-Schritte entfernt: Bewegung kommt aus dem Verbrauchsrechner
   const tdee=bmr*(stepMode?1.23:num(p.act||1.375)); // Schritt-Modus: Grundumsatz + Alltag (Grundumsatz × 0,23) + Schritte
   const d=p.goal==="keep"?0:num(p.delta??500);
   const target=fixedK||Math.round(p.goal==="lose"?tdee-d:p.goal==="gain"?tdee+d:tdee);
@@ -1164,11 +1164,11 @@ const PROFILE_HTML=`
       <label class="fld"><span>Größe cm</span><input class="in" type="text" inputmode="numeric" id="pHeight" placeholder="170" autocomplete="off"></label>
       <label class="fld"><span id="pKgLab">Gewicht kg</span><input class="in" type="text" inputmode="decimal" id="pKg" placeholder="60,0" autocomplete="off"></label>
     </div>
-    <div class="fld"><span>Alltag (ohne Sport) berechnen über</span>
+    <div class="fld" hidden><span>Alltag (ohne Sport) berechnen über</span>
       <div class="seg" id="pActMode"><button data-v="level">Aktivitätsstufe</button><button data-v="steps">Schritte</button></div></div>
     <div class="fld" id="actLvlFld"><span>Aktivitätsstufe</span>
       <div class="seg" id="pAct"><button data-v="1.2">sitzend</button><button data-v="1.375">leicht</button><button data-v="1.55">aktiv</button><button data-v="1.725">sehr</button></div></div>
-    <div class="fld" id="stepsFld"><span>Standard-Schritte pro Tag</span>
+    <div class="fld" id="stepsFld" hidden><span>Standard-Schritte pro Tag</span>
       <input class="in" type="text" inputmode="numeric" id="pStepsDef" placeholder="z. B. 8000" autocomplete="off">
       <span class="hint" style="text-transform:none;letter-spacing:0;font-family:var(--sans)">Trag deine Schritte täglich über + ein. Ohne Eintrag zählt dieser Standard.</span></div>
     <div class="fld"><span>Ziel</span>
@@ -1292,7 +1292,7 @@ function renderProfileBits(){
   document.querySelectorAll("#pShare [data-k]").forEach(x=>x.setAttribute("aria-pressed",String(!!draft.share[x.dataset.k])));
   setSeg("#pTheme",draft.theme);
   document.querySelectorAll("#pWm [data-wm]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.wm===draft.wmColor)));
-  setSeg("#pActMode",draft.actMode);$("#actLvlFld").hidden=draft.actMode==="steps";$("#stepsFld").hidden=draft.actMode!=="steps";
+  setSeg("#pActMode",draft.actMode);$("#actLvlFld").hidden=draft.goalOn==="off"||!!draft.goalKcal;$("#stepsFld").hidden=true; // Schritte kommen jetzt aus dem Verbrauchsrechner
   $("#deltaFld").hidden=draft.goal==="keep";$("#goalKgFld").hidden=true;$("#pGoalKgLab").textContent="Ziel "+draft.unit;$("#pStartKgLab").textContent="Start "+draft.unit;
   $("#deltaLab").textContent=draft.goal==="gain"?"Überschuss kcal / Tag":"Defizit kcal / Tag";
   const pl=plan({...draft});
