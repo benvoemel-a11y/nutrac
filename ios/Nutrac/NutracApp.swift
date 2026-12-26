@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import WidgetKit
+import UserNotifications
 
 @main
 struct NutracApp: App {
@@ -131,8 +132,73 @@ final class WebController: NSObject, ObservableObject, WKScriptMessageHandler, W
             WidgetCenter.shared.reloadAllTimelines()
         case "share":
             share(body)
+        case "notify":
+            notify(body)
         default:
             break
+        }
+    }
+
+    // MARK: Erinnerungen als lokale Mitteilungen
+
+    private func notify(_ body: [String: Any]) {
+        let action = body["action"] as? String ?? "status"
+        let center = UNUserNotificationCenter.current()
+        let reply: (String) -> Void = { [weak self] st in
+            DispatchQueue.main.async {
+                self?.webView.evaluateJavaScript("window.__nutracNotifyState&&window.__nutracNotifyState('\(st)')", completionHandler: nil)
+            }
+        }
+        let stateOf: (UNAuthorizationStatus) -> String = { s in
+            switch s {
+            case .authorized, .provisional, .ephemeral: return "granted"
+            case .denied: return "denied"
+            default: return "notDetermined"
+            }
+        }
+        if action == "enable" {
+            center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] ok, _ in
+                if ok { self?.schedule(body) }
+                reply(ok ? "granted" : "denied")
+            }
+            return
+        }
+        center.getNotificationSettings { [weak self] settings in
+            let st = stateOf(settings.authorizationStatus)
+            if action == "schedule" && st == "granted" { self?.schedule(body) }
+            reply(st)
+        }
+    }
+
+    private func schedule(_ body: [String: Any]) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix("nutrac-") })
+            let hm: (String) -> (Int, Int)? = { t in
+                let p = t.split(separator: ":").compactMap { Int($0) }
+                return p.count == 2 ? (p[0], p[1]) : nil
+            }
+            let reminders = body["reminders"] as? [[String: Any]] ?? []
+            for (i, r) in reminders.enumerated() {
+                guard let t = r["t"] as? String, let v = hm(t) else { continue }
+                let (h, m) = v
+                let c = UNMutableNotificationContent()
+                c.title = "Nutrac"
+                let text = (r["text"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+                c.body = text.isEmpty ? "Zeit zum Eintragen" : text
+                c.sound = .default
+                var dc = DateComponents(); dc.hour = h; dc.minute = m
+                center.add(UNNotificationRequest(identifier: "nutrac-r\(i)", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
+            }
+            if body["backup"] as? Bool ?? false, let v = hm(body["backupTime"] as? String ?? "18:00") {
+                let (h, m) = v
+                let c = UNMutableNotificationContent()
+                c.title = "Nutrac"
+                c.body = "Sonntag: Zeit für dein Wochen-Backup"
+                c.sound = .default
+                var dc = DateComponents(); dc.weekday = 1; dc.hour = h; dc.minute = m
+                center.add(UNNotificationRequest(identifier: "nutrac-backup", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: dc, repeats: true)))
+            }
         }
     }
 

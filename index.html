@@ -608,7 +608,7 @@ body{font-family:var(--sans);letter-spacing:-.01em}
           <div class="head">
             <span class="wordmark" id="wordmark">Nutrac</span>
             <span style="flex:1"></span>
-            <button class="circle frbtn" id="friendsBtn" aria-label="Freunde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.8 14.3c2.6-.3 4.4 1.3 4.9 4.2"/></svg></button>
+            <button class="circle frbtn" id="friendsBtn" hidden aria-label="Freunde"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.8 14.3c2.6-.3 4.4 1.3 4.9 4.2"/></svg></button>
             <button class="circle" id="calBtn" aria-label="Kalender"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button>
             <button class="circle gear" id="gear" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-2.6-1.5L14.1 2.5h-4l-.4 2.5a7.5 7.5 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.3.9 2-3.4-2-1.5Z"/></svg></button>
           </div>
@@ -695,7 +695,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["week","Woche"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="79";
+const APP_VERSION="80";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -1207,7 +1207,7 @@ const PROFILE_HTML=`
     <div class="card-title"><h2>Plus-Menü</h2><span>Reihenfolge</span></div>
     <div id="pAddOrder"></div>
   </div>
-  <div class="card form">
+  <div class="card form" hidden>
     <div class="card-title"><h2>Für Freunde</h2><span>sichtbar</span></div>
     <div style="display:grid;gap:14px" id="pShare">
       <button class="check" data-k="kcal"><i></i>Kalorien + Ziel</button>
@@ -1226,7 +1226,7 @@ const PROFILE_HTML=`
     <div class="fld"><span>Erinnerungen – täglich</span>
       <div id="ntList" style="display:grid;gap:10px"></div>
       <button class="chip" id="ntAdd" style="justify-self:start;margin-top:4px">+ Erinnerung</button></div>
-    <button class="check" id="ntFr"><i></i>Freundschaftsanfragen</button>
+    <button class="check" id="ntFr" hidden><i></i>Freundschaftsanfragen</button>
     <div class="nbk"><button class="check" id="ntBk"><i></i>Sonntags ans Backup erinnern</button><input class="in" type="time" id="ntBkT"></div>
   </div>
   <div class="card form">
@@ -1394,13 +1394,24 @@ async function enablePush(){
 async function syncPush(){try{const sub=await currentSub();if(sub)await savePushSub(sub)}catch(e){console.warn(e)}}
 let ntTimer=null;
 function saveNotify(n){
+  if(NATIVE)nativeNotify("schedule",n);
   const p=S.users[S.me]||{};const np={...p,notify:n,tz:myTz()};S.users={...S.users,[S.me]:np};
   clearTimeout(ntTimer);ntTimer=setTimeout(()=>store.saveProfile(S.me,{...(S.users[S.me]||np)}).catch(writeErr),500);
 }
+// In der iPhone-App: Erinnerungen als lokale Mitteilungen (kein Web-Push in der App-Ansicht)
+let nativeNotifyCb=null;
+window.__nutracNotifyState=st=>{const f=nativeNotifyCb;nativeNotifyCb=null;f&&f(st)};
+function nativeNotify(action,n){return new Promise(res=>{nativeNotifyCb=res;nativeSend({type:"notify",action,reminders:(n.reminders||[]).map(r=>({t:r.t,text:r.text||""})),backup:n.backup!==false,backupTime:n.backupTime||"18:00"});setTimeout(()=>{if(nativeNotifyCb===res){nativeNotifyCb=null;res("unknown")}},8000)})}
+function nativeNotifySync(){if(NATIVE&&S.me)nativeNotify("schedule",notifyOf(S.users[S.me]))}
 function notifyMount(b){
   const n=notifyOf(S.users[S.me]);
   const state=async()=>{
     const st=b.querySelector("#ntState"),hint=b.querySelector("#ntHint"),on=b.querySelector("#ntOn");
+    if(NATIVE){const s2=await nativeNotify("status",n);
+      if(s2==="granted"){st.textContent="an";on.hidden=true;hint.textContent="Dieses iPhone bekommt deine Erinnerungen."}
+      else if(s2==="denied"){st.textContent="blockiert";on.hidden=true;hint.innerHTML="Du hast Mitteilungen abgelehnt. Einschalten: <b>Einstellungen → Mitteilungen → Nutrac</b>."}
+      else{st.textContent="aus";on.textContent="Mitteilungen einschalten";on.hidden=false;hint.textContent="Einmal einschalten und bei der Frage „Erlauben“ tippen."}
+      return}
     if(!pushOk()){st.textContent="aus";on.hidden=true;hint.innerHTML=isStandalone()?"Dieses Gerät unterstützt keine Mitteilungen (ab iOS 16.4).":"Mitteilungen gehen nur in der App vom <b>Home-Bildschirm</b>, nicht im Safari-Tab.";return}
     if(Notification.permission==="denied"){st.textContent="blockiert";on.hidden=true;hint.innerHTML="Du hast Mitteilungen abgelehnt. Einschalten: <b>Einstellungen → Mitteilungen → Nutrac</b>.";return}
     const sub=await currentSub().catch(()=>null);
@@ -1416,6 +1427,7 @@ function notifyMount(b){
   draw();state();
   b.querySelector("#ntOn").onclick=async e=>{
     const btn=e.currentTarget;btn.disabled=true;
+    if(NATIVE){const r=await nativeNotify("enable",n);btn.disabled=false;toast(r==="granted"?"Mitteilungen sind an":"Nicht erlaubt – in den iPhone-Einstellungen änderbar");state();return}
     try{
       const had=await currentSub().catch(()=>null);
       if(had){await savePushSub(had);const {data:{session}}=await SB.auth.getSession();const r=await fetch(window.NUTRAC_CONFIG.SUPABASE_URL+"/functions/v1/push",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:window.NUTRAC_CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({type:"test"})});const j=await r.json().catch(()=>({}));toast(j.sent?"Test gesendet – kommt gleich":"Test hat nicht geklappt"+(j.error?" ("+j.error+")":""))}
@@ -2965,7 +2977,7 @@ function homeHint(){
   if(loadCache(S.me)){try{render();renderPlan();renderGoal()}catch(e){console.warn(e)}}
   cacheReady=true;
   render();readyDone();
-  acceptInvite();
+  acceptInvite();setTimeout(nativeNotifySync,3000);
   store.meals(S.me,list=>{S.meals=list;if($("#sheet").classList.contains("on")&&(sheetCur===openAdd||sheetCur===savedSheet)){const f=sheetCur;navBack=true;try{f()}finally{navBack=false}}});
   store.routines(S.me,list=>{S.routines=list;renderPlan()});
   let histFrom=null,histUn=null;
