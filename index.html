@@ -222,6 +222,12 @@ button{background:none;border:0;padding:0;cursor:pointer}
 .wk-row .lab{font-size:11px;font-weight:600;color:var(--faint);white-space:nowrap}
 .wk-row .val{font-size:18px;font-weight:700;line-height:1.15}
 .wk-sep{height:.5px;background:var(--line);margin:4px 0}
+.wk-t{display:flex;align-items:center;gap:4px;min-width:0}
+.wk-nav{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--faint);flex:none}
+.wk-nav svg{width:15px;height:15px}
+.wk-nav:active{background:var(--card-2)}
+.wk-nav:disabled{opacity:.25}
+.wk-h{align-items:center}
 .lrow .mo-k{width:58px;flex:none;color:var(--faint);font-size:14px}
 .lrow .mo-n{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lrow .check:disabled{opacity:.6}
@@ -696,7 +702,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["week","Woche"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="82";
+const APP_VERSION="83";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -970,10 +976,13 @@ function weekStats(ref){
   const sb=days.reduce((a,x)=>a+x.burn,0),se=days.reduce((a,x)=>a+x.eaten,0);
   return{n:days.length,mon:keyOf(mon),first:days[0].k,last:days[days.length-1].k,burn:Math.round(sb/days.length),eaten:Math.round(se/days.length),bal:Math.round(sb-se),days};
 }
+let wkOff=0,wkDay="";
 function renderWeek(){
   const el=$("#weekCard");if(!el)return;const blk=el.parentElement;
   if(!isMine()){blk.hidden=true;return}
-  const w=weekStats();if(!w){blk.hidden=true;return}
+  if(wkDay!==S.day){wkDay=S.day;wkOff=0}
+  const rd=parseKey(S.day||keyOf(new Date()));rd.setDate(rd.getDate()+7*wkOff);
+  const w=weekStats(keyOf(rd));if(!w){blk.hidden=true;return}
   const on=layoutOf(S.users[S.me]).find(x=>x.id==="week");blk.hidden=on&&on.on===false;
   const dl=k=>parseKey(k).toLocaleDateString("de-DE",{weekday:"short"}).replace(".","");
   const row=x=>`<div class="wk-row">
@@ -984,7 +993,11 @@ function renderWeek(){
   const a=parseKey(w.mon),b=new Date(a);b.setDate(a.getDate()+6);
   const cur=keyOf(new Date())>=w.mon&&keyOf(new Date())<=keyOf(b);
   const title=cur?"Diese Woche":`Woche ${a.getDate()}.${a.getMonth()!==b.getMonth()?(a.getMonth()+1)+".":""}–${b.getDate()}.${b.getMonth()+1}.`;
-  el.innerHTML=`<div class="wk-h"><b>${title}</b><span>${w.n?w.n+" "+(w.n===1?"Tag":"Tage"):"keine Einträge"}</span></div>${w.n?row(w):""}`;
+  const nextOk=w.mon<=keyOf(new Date());
+  const AR=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  el.innerHTML=`<div class="wk-h"><div class="wk-t"><button class="wk-nav" id="wkPrev" aria-label="Woche davor">${AR("M15 5l-7 7 7 7")}</button><b>${title}</b><button class="wk-nav" id="wkNext" aria-label="Woche danach" ${nextOk?"":"disabled"}>${AR("M9 5l7 7-7 7")}</button></div><span>${w.n?w.n+" "+(w.n===1?"Tag":"Tage"):"keine Einträge"}</span></div>${w.n?row(w):""}`;
+  el.querySelector("#wkPrev").onclick=e=>{e.stopPropagation();wkOff--;renderWeek()};
+  el.querySelector("#wkNext").onclick=e=>{e.stopPropagation();if(nextOk){wkOff++;renderWeek()}};
 }
 function renderGoal(){cacheSoon();renderWeek();
   const el=$("#goalCard");if(!el)return;
