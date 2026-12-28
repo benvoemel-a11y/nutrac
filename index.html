@@ -696,7 +696,7 @@ const fw=(kg,d=1,u)=>fmt(toU(kg,u),d);
 const kgRound=(kg,u)=>Math.round(kg*((u||UNIT())==="lb"?100:10))/((u||UNIT())==="lb"?100:10);
 const BLOCKS=[["kcal","Kalorien"],["week","Woche"],["macros","Makros"],["entries","Einträge + Hinzufügen"]];
 const KCAL_PER_KG=7000;
-const APP_VERSION="81";
+const APP_VERSION="82";
 const WM_COLORS=[["schwarz","Schwarz","#1d1d1d"],["weiss","Weiß","#ffffff"],["rot","Rot","#b8202e"],["pink","Pink","#e0559a"],["gelb","Gelb","#f2c230"],["gruen","Grün","#2f9e55"],["orange","Orange","#ee7b22"],["blau","Blau","#2f6fd6"]];
 function applyWordmark(key){const c=WM_COLORS.find(x=>x[0]===key)||WM_COLORS[0];const dk=document.documentElement.dataset.theme==="dunkel";document.documentElement.style.setProperty("--wm",dk&&c[0]==="schwarz"?"var(--fg)":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2]));const light=c[0]==="weiss"||c[0]==="gelb"||(dk&&c[0]==="schwarz");document.documentElement.style.setProperty("--wm-on",light?"#151515":"#f4f4f4");try{localStorage.setItem("nutrac-wm",getComputedStyle(document.documentElement).getPropertyValue("--wm").trim().startsWith("var")?(dk?"#ececec":c[2]):(dk&&c[0]==="schwarz"?"#ececec":(!dk&&c[0]==="weiss"?"#f4f4f4":c[2])))}catch(e){}}
 const THEMES=[["grau","Grau"],["dunkel","Dunkel"]];
@@ -956,10 +956,10 @@ function dayBurn(p,k,es,kg){
   if(calcUsed(ci)&&kg&&num(p.height)&&num(p.age))return burnCalc(p,kg,ci).total;
   return kg&&num(p.height)&&num(p.age)?burnCalc(p,kg,{mode:"day",steps:0}).total:0;
 }
-function weekStats(off=0){
+function weekStats(ref){
   const p=S.users[S.me];if(!p)return null;
   const kg=latestWeight(S.weights)||num(p.weight);
-  const t=new Date(),today=keyOf(t),mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7)-7*off);
+  const today=keyOf(new Date()),t=parseKey(ref||S.day||today),mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));
   const byDay={};S.hist.forEach(e=>{(byDay[e.date]=byDay[e.date]||[]).push(e)});
   const days=[];const d=new Date(mon);
   const sun=new Date(mon);sun.setDate(mon.getDate()+6);const sunK=keyOf(sun);
@@ -976,16 +976,15 @@ function renderWeek(){
   const w=weekStats();if(!w){blk.hidden=true;return}
   const on=layoutOf(S.users[S.me]).find(x=>x.id==="week");blk.hidden=on&&on.on===false;
   const dl=k=>parseKey(k).toLocaleDateString("de-DE",{weekday:"short"}).replace(".","");
-  const lw=weekStats(1);
   const row=x=>`<div class="wk-row">
       <div><span class="lab">Ø Verbrauch</span><span class="val num" style="color:var(--c-p)">${fmt(x.burn)}</span></div>
       <div><span class="lab">Ø Gegessen</span><span class="val num" style="color:var(--acc)">${fmt(x.eaten)}</span></div>
       <div><span class="lab">${x.bal>=0?"Defizit":"Überschuss"}</span><span class="val num">${fmt(Math.abs(x.bal))}</span></div>
     </div>`;
-  const span=x=>x.n===1?dl(x.last):`${dl(x.first)}–${dl(x.last)}`;
-  el.innerHTML=`<div class="wk-h"><b>Diese Woche</b><span>${w.n?span(w)+" · "+w.n+" "+(w.n===1?"Tag":"Tage"):"noch keine Einträge"}</span></div>
-    ${w.n?row(w):""}
-    ${lw&&lw.n?`<div class="wk-sep"></div><div class="wk-h wk-last"><b>Letzte Woche</b><span>${(()=>{const a=parseKey(lw.mon),b=new Date(a);b.setDate(a.getDate()+6);return a.getDate()+".–"+b.getDate()+"."+(b.getMonth()+1)+"."})()} · ${lw.n} ${lw.n===1?"Tag":"Tage"}</span></div>${row(lw)}`:""}`;
+  const a=parseKey(w.mon),b=new Date(a);b.setDate(a.getDate()+6);
+  const cur=keyOf(new Date())>=w.mon&&keyOf(new Date())<=keyOf(b);
+  const title=cur?"Diese Woche":`Woche ${a.getDate()}.${a.getMonth()!==b.getMonth()?(a.getMonth()+1)+".":""}–${b.getDate()}.${b.getMonth()+1}.`;
+  el.innerHTML=`<div class="wk-h"><b>${title}</b><span>${w.n?w.n+" "+(w.n===1?"Tag":"Tage"):"keine Einträge"}</span></div>${w.n?row(w):""}`;
 }
 function renderGoal(){cacheSoon();renderWeek();
   const el=$("#goalCard");if(!el)return;
